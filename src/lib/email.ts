@@ -236,46 +236,52 @@ export function buildDigestEmail(user: User, concerts: Concert[]): ComposedEmail
 }
 
 // ============================================================
-// Send + NotificationLog dedup (unchanged from v1)
+// Send, then record in NotificationLog
 // ============================================================
 
-function getResend(): Resend | null {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return null;
-  return new Resend(key);
-}
+// Resend allows two requests per second on the default plan.
+const INSTANT_SEND_GAP_MS = 600;
 
 export type SendOptions = {
   resend?: Resend;
   from?: string;
+  sleep?: (ms: number) => Promise<void>;
 };
 
-async function send(
+function required(name: "RESEND_API_KEY" | "RESEND_FROM"): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not configured`);
+  return value;
+}
+
+/**
+ * Sends one email and logs its concerts as notified. The log is written only
+ * after Resend accepts the email, so a failed send is retried on the next run.
+ * Returns false when the user has no address to send to.
+ */
+async function sendAndLog(
+  prisma: PrismaClient,
   user: User,
+  concerts: Concert[],
   composed: ComposedEmail,
   opts: SendOptions,
-): Promise<void> {
-  if (!user.email) {
-    console.warn(`[email] user ${user.id} has no email — skipping`);
-    return;
-  }
-  const resend = opts.resend ?? getResend();
-  if (!resend) {
-    console.warn("[email] RESEND_API_KEY missing — skipping send");
-    return;
-  }
-  const from = opts.from ?? process.env.RESEND_FROM;
-  if (!from) {
-    console.warn("[email] RESEND_FROM missing — skipping send");
-    return;
-  }
-  await resend.emails.send({
-    from,
+): Promise<boolean> {
+  if (!user.email) return false;
+  const resend = opts.resend ?? new Resend(required("RESEND_API_KEY"));
+  // Resend reports failures in the result instead of throwing.
+  const { error } = await resend.emails.send({
+    from: opts.from ?? required("RESEND_FROM"),
     to: user.email,
     subject: composed.subject,
     html: composed.html,
     text: composed.text,
   });
+  if (error) throw new Error(`Resend ${error.name}: ${error.message}`);
+
+  await prisma.notificationLog.createMany({
+    data: concerts.map((c) => ({ userId: user.id, concertId: c.id })),
+  });
+  return true;
 }
 
 export async function filterUnsent(
@@ -293,47 +299,28 @@ export async function filterUnsent(
   return concerts.filter((c) => !sent.has(c.id));
 }
 
-/**
- * Send-once primitive. Writes NotificationLog rows FIRST via createMany +
- * skipDuplicates so a crash or duplicate cron run can't double-send.
- */
-export async function recordAndSendDigest(
+/** Pass concerts through filterUnsent first; both senders email all they get. */
+export async function sendDigest(
   prisma: PrismaClient,
   user: User,
   concerts: Concert[],
   opts: SendOptions = {},
-): Promise<{ sent: boolean; count: number }> {
-  if (!user.notificationsEnabled || concerts.length === 0) {
-    return { sent: false, count: 0 };
-  }
-  // SQLite/libsql doesn't expose Prisma's skipDuplicates flag. The caller
-  // must filter via filterUnsent() before reaching this point; concurrent
-  // cron runs aren't expected on a daily Vercel schedule. Tracked in #42.
-  const created = await prisma.notificationLog.createMany({
-    data: concerts.map((c) => ({ userId: user.id, concertId: c.id })),
-  });
-  if (created.count === 0) return { sent: false, count: 0 };
-  await send(user, buildDigestEmail(user, concerts), opts);
-  return { sent: true, count: created.count };
+): Promise<boolean> {
+  return sendAndLog(prisma, user, concerts, buildDigestEmail(user, concerts), opts);
 }
 
-export async function recordAndSendInstant(
+/** Returns how many emails went out. */
+export async function sendInstantAlerts(
   prisma: PrismaClient,
   user: User,
-  concert: Concert,
+  concerts: Concert[],
   opts: SendOptions = {},
-): Promise<{ sent: boolean }> {
-  if (!user.notificationsEnabled) return { sent: false };
-  // libsql lacks skipDuplicates. Check-then-create is fine for the cron's
-  // per-concert loop; concurrent runs aren't expected on a daily schedule.
-  const existing = await prisma.notificationLog.findUnique({
-    where: { userId_concertId: { userId: user.id, concertId: concert.id } },
-    select: { id: true },
-  });
-  if (existing) return { sent: false };
-  await prisma.notificationLog.create({
-    data: { userId: user.id, concertId: concert.id },
-  });
-  await send(user, buildInstantEmail(user, concert), opts);
-  return { sent: true };
+): Promise<number> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  let sent = 0;
+  for (const [i, concert] of concerts.entries()) {
+    if (i > 0) await sleep(INSTANT_SEND_GAP_MS);
+    if (await sendAndLog(prisma, user, [concert], buildInstantEmail(user, concert), opts)) sent += 1;
+  }
+  return sent;
 }

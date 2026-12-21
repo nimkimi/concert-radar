@@ -1,0 +1,98 @@
+import { describe, it, expect, vi } from "vitest";
+import type { Concert, PrismaClient, User } from "@prisma/client";
+import type { Resend } from "resend";
+import { sendDigest, sendInstantAlerts } from "@/lib/email";
+
+const USER = {
+  id: "u1",
+  email: "kristoffer@example.com",
+  name: "Kristoffer",
+  notificationsEnabled: true,
+} as User;
+
+const concert = (id: string) =>
+  ({
+    id,
+    artistName: `Artist ${id}`,
+    venueName: "Sentrum Scene",
+    venueCity: "Oslo",
+    venueTimezone: "Europe/Oslo",
+    eventDate: new Date("2026-06-15T18:00:00Z"),
+    ticketUrl: null,
+  }) as Concert;
+
+function fakes(reply: (n: number) => { data: unknown; error: unknown } = () => ({ data: { id: "e" }, error: null })) {
+  const logged: string[] = [];
+  const events: string[] = [];
+  const prisma = {
+    notificationLog: {
+      createMany: vi.fn(async ({ data }: { data: { concertId: string }[] }) => {
+        logged.push(...data.map((d) => d.concertId));
+        events.push("log");
+        return { count: data.length };
+      }),
+    },
+  } as unknown as PrismaClient;
+  const send = vi.fn(async () => {
+    events.push("send");
+    return reply(send.mock.calls.length);
+  });
+  const sleep = vi.fn(async () => {
+    events.push("sleep");
+  });
+  const opts = { resend: { emails: { send } } as unknown as Resend, from: "a@example.com", sleep };
+  return { prisma, logged, events, send, opts };
+}
+
+const REJECTED = { data: null, error: { name: "rate_limit_exceeded", message: "Too many requests" } };
+
+describe("sendDigest", () => {
+  it("logs the concerts once the provider has accepted the email", async () => {
+    const f = fakes();
+    expect(await sendDigest(f.prisma, USER, [concert("a"), concert("b")], f.opts)).toBe(true);
+    expect(f.events).toEqual(["send", "log"]);
+    expect(f.logged).toEqual(["a", "b"]);
+  });
+
+  it("throws and logs nothing when the provider returns an error", async () => {
+    const f = fakes(() => REJECTED);
+    await expect(sendDigest(f.prisma, USER, [concert("a")], f.opts)).rejects.toThrow(/Too many requests/);
+    expect(f.logged).toEqual([]);
+  });
+
+  it("reports not sent, and logs nothing, for a user without an email address", async () => {
+    const f = fakes();
+    expect(await sendDigest(f.prisma, { ...USER, email: null }, [concert("a")], f.opts)).toBe(false);
+    expect(f.logged).toEqual([]);
+  });
+
+  it("throws when the sender is not configured", async () => {
+    const f = fakes();
+    vi.stubEnv("RESEND_FROM", "");
+    await expect(
+      sendDigest(f.prisma, USER, [concert("a")], { ...f.opts, from: undefined }),
+    ).rejects.toThrow(/RESEND_FROM/);
+    vi.stubEnv("RESEND_API_KEY", "");
+    await expect(
+      sendDigest(f.prisma, USER, [concert("a")], { ...f.opts, resend: undefined }),
+    ).rejects.toThrow(/RESEND_API_KEY/);
+    vi.unstubAllEnvs();
+    expect(f.logged).toEqual([]);
+  });
+});
+
+describe("sendInstantAlerts", () => {
+  it("sends one email per concert, pausing between them", async () => {
+    const f = fakes();
+    expect(await sendInstantAlerts(f.prisma, USER, [concert("a"), concert("b")], f.opts)).toBe(2);
+    expect(f.events).toEqual(["send", "log", "sleep", "send", "log"]);
+  });
+
+  it("keeps what was sent and leaves the rest unlogged when a later send fails", async () => {
+    const f = fakes((n) => (n === 2 ? REJECTED : { data: { id: "e" }, error: null }));
+    await expect(
+      sendInstantAlerts(f.prisma, USER, [concert("a"), concert("b"), concert("c")], f.opts),
+    ).rejects.toThrow();
+    expect(f.logged).toEqual(["a"]);
+  });
+});
