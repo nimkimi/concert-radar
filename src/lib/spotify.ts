@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 import { getAccountTokens } from "@/lib/auth/encrypted-adapter";
 import { encrypt } from "@/lib/crypto";
+import { env } from "@/lib/env";
+import { FETCH_TIMEOUT_MS } from "@/lib/sources/types";
 
 export type ArtistRecord = {
   spotifyArtistId: string;
@@ -100,15 +102,9 @@ export function makeClient(fetchJson: FetchJson): SpotifyClient {
   };
 }
 
-export function createSpotifyClient(
-  prisma: PrismaClient,
-  userId: string,
-  keyHex: string,
-  clientId: string,
-  clientSecret: string,
-): SpotifyClient {
+export function createSpotifyClient(prisma: PrismaClient, userId: string): SpotifyClient {
   return makeClient(async (path) => {
-    const res = await spotifyFetch(prisma, userId, keyHex, clientId, clientSecret, path);
+    const res = await spotifyFetch(prisma, userId, path);
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new Error(`Spotify ${res.status} on ${path}: ${body.slice(0, 200)}`);
@@ -120,23 +116,23 @@ export function createSpotifyClient(
 async function spotifyFetch(
   prisma: PrismaClient,
   userId: string,
-  keyHex: string,
-  clientId: string,
-  clientSecret: string,
   path: string,
 ): Promise<Response> {
-  let tokens = await getAccountTokens(prisma, userId, keyHex);
+  const keyHex = env("TOKEN_ENCRYPTION_KEY");
+  const tokens = await getAccountTokens(prisma, userId, keyHex);
   if (!tokens?.accessToken) throw new Error("no spotify access token for user");
 
   let res = await fetch(`${API}${path}`, {
     headers: { Authorization: `Bearer ${tokens.accessToken}` },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
 
   if (res.status === 401 && tokens.refreshToken) {
-    const refreshed = await refreshAccessToken(tokens.refreshToken, clientId, clientSecret);
+    const refreshed = await refreshAccessToken(tokens.refreshToken);
     await writeRefreshedTokens(prisma, userId, keyHex, refreshed);
     res = await fetch(`${API}${path}`, {
       headers: { Authorization: `Bearer ${refreshed.accessToken}` },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   }
   return res;
@@ -144,11 +140,8 @@ async function spotifyFetch(
 
 type RefreshResult = { accessToken: string; refreshToken: string | null; expiresAt: number };
 
-async function refreshAccessToken(
-  refreshToken: string,
-  clientId: string,
-  clientSecret: string,
-): Promise<RefreshResult> {
+async function refreshAccessToken(refreshToken: string): Promise<RefreshResult> {
+  const credentials = `${env("SPOTIFY_CLIENT_ID")}:${env("SPOTIFY_CLIENT_SECRET")}`;
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
@@ -157,10 +150,10 @@ async function refreshAccessToken(
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
-      Authorization:
-        "Basic " + Buffer.from(`${clientId}:${clientSecret}`).toString("base64"),
+      Authorization: "Basic " + Buffer.from(credentials).toString("base64"),
     },
     body,
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Spotify token refresh failed: ${res.status}`);
   const data = (await res.json()) as {

@@ -19,7 +19,9 @@ export type RunSyncOptions = {
   adapters?: SourceAdapter[];
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
-  clock?: () => number; // for cache TTL (DI to make tests deterministic)
+  clock?: () => number; // for cache TTL and deadline (DI to make tests deterministic)
+  /** Clock time after which no new lookup starts. */
+  deadline?: number;
 };
 
 export type RunSyncResult = {
@@ -58,6 +60,10 @@ export async function runSyncForUser(
   const artists = await prisma.trackedArtist.findMany({
     where: { userId, isExcluded: false },
   });
+  if (opts.deadline) {
+    // Start somewhere new each run, so a list too long for one run is covered over several.
+    artists.push(...artists.splice(0, Math.floor(Math.random() * artists.length)));
+  }
 
   const perSource = {} as RunSyncResult["perSource"];
   const allNewConcerts: Concert[] = [];
@@ -70,7 +76,11 @@ export async function runSyncForUser(
     let failedInARow = 0;
 
     try {
-      for (const artist of artists) {
+      for (const [i, artist] of artists.entries()) {
+        if (opts.deadline && clock() >= opts.deadline) {
+          error = `stopped at the time limit after ${i} of ${artists.length} artists`;
+          break;
+        }
         const cacheKey = `${adapter.source}:${artist.spotifyArtistId}`;
         const last = fetchCache.get(cacheKey) ?? 0;
         if (clock() - last < CACHE_TTL_MS) continue;
