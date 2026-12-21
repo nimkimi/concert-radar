@@ -10,5 +10,15 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    globalSetup: "tests/support/create-database.ts",
+    setupFiles: "tests/support/use-database.ts",
+    // Fixed values, so nothing from the developer's own environment leaks in.
+    env: {
+      TURSO_DATABASE_URL: "",
+      TOKEN_ENCRYPTION_KEY: "ab".repeat(32),
+      SPOTIFY_CLIENT_ID: "test-client",
+      SPOTIFY_CLIENT_SECRET: "test-secret",
+      CRON_SECRET: "test-cron-secret",
+    },
   },
 });

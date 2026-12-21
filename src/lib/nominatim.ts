@@ -52,6 +52,9 @@ export async function searchCity(q: string): Promise<Place[]> {
       "User-Agent": "Concert Radar (https://github.com/nimkimi/concert-radar)",
       "Accept-Language": "en",
     },
+    signal: AbortSignal.timeout(10_000),
+    // Cities stay put: ask the shared service once per search term and month.
+    next: { revalidate: 30 * 24 * 60 * 60 },
   });
   if (!res.ok) return [];
   return parseNominatimResults(await res.json());
