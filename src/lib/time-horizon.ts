@@ -4,7 +4,7 @@
 // across nine months produces nine headers with one item each). Bucket by
 // urgency instead — empty buckets are dropped at the call site.
 
-export type Horizon =
+type Horizon =
   | "this-week"
   | "this-month"
   | "soon"
@@ -12,13 +12,7 @@ export type Horizon =
   | "next-year"
   | "beyond";
 
-export type HorizonMeta = {
-  id: Horizon;
-  title: string;
-  helper: string;
-};
-
-export function horizonFor(eventDate: Date, now: Date = new Date()): Horizon {
+function horizonFor(eventDate: Date, now: Date = new Date()): Horizon {
   const ms = eventDate.getTime() - now.getTime();
   const days = ms / (1000 * 60 * 60 * 24);
   if (days <= 7) return "this-week";
@@ -47,25 +41,21 @@ const ORDER: Horizon[] = [
   "beyond",
 ];
 
-export function metaFor(h: Horizon, now: Date = new Date()): HorizonMeta {
-  const currentYear = now.getFullYear();
+function titleFor(h: Horizon, now: Date): string {
+  const year = now.getFullYear();
   switch (h) {
     case "this-week":
-      return { id: h, title: "This week", helper: "next 7 days" };
+      return "This week";
     case "this-month":
-      return {
-        id: h,
-        title: "This month",
-        helper: `rest of ${now.toLocaleString("en", { month: "long" })}`,
-      };
+      return "This month";
     case "soon":
-      return { id: h, title: "Soon", helper: "in the next 60 days" };
+      return "The next two months";
     case "later-this-year":
-      return { id: h, title: `Later in ${currentYear}`, helper: "" };
+      return "Later this year";
     case "next-year":
-      return { id: h, title: String(currentYear + 1), helper: "" };
+      return `Later in ${year + 1}`;
     case "beyond":
-      return { id: h, title: `${currentYear + 2} and beyond`, helper: "" };
+      return `${year + 2} and beyond`;
   }
 }
 
@@ -77,7 +67,7 @@ export function groupByHorizon<T>(
   items: T[],
   getDate: (item: T) => Date,
   now: Date = new Date(),
-): Array<{ horizon: Horizon; meta: HorizonMeta; items: T[] }> {
+): Array<{ horizon: Horizon; title: string; items: T[] }> {
   const buckets = new Map<Horizon, T[]>();
   for (const item of items) {
     const h = horizonFor(getDate(item), now);
@@ -85,11 +75,11 @@ export function groupByHorizon<T>(
     if (list) list.push(item);
     else buckets.set(h, [item]);
   }
-  const out: Array<{ horizon: Horizon; meta: HorizonMeta; items: T[] }> = [];
+  const out: Array<{ horizon: Horizon; title: string; items: T[] }> = [];
   for (const h of ORDER) {
     const list = buckets.get(h);
     if (!list || list.length === 0) continue;
-    out.push({ horizon: h, meta: metaFor(h, now), items: list });
+    out.push({ horizon: h, title: titleFor(h, now), items: list });
   }
   return out;
 }

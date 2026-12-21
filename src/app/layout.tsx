@@ -1,55 +1,42 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 
-const geist = Geist({
-  variable: "--font-geist",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "900"],
-  display: "swap",
-});
+// The width axis carries the sign letters: see src/lib/letters.ts.
+const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
-  title: "Concert Radar — Never miss a show again.",
+  title: "Concert Radar: your artists, near you, in your inbox",
   description:
-    "Spotify-connected concert alerts. Get notified when your artists play near you.",
+    "Connect Spotify, pick a city, and get an email when artists you listen to announce a concert near you. Norway, Sweden and Denmark.",
 };
 
-// viewport-fit=cover lets the bottom tab bar honor iOS safe-area-inset-bottom
-// so the home indicator doesn't overlap our nav.
+// viewport-fit=cover lets the bottom tab bar clear the iOS home indicator.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#0c5a57" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1d1c" },
   ],
 };
 
-// Inlined as an unminified function string so Next can inject it without React
-// hydration races. Reads localStorage and falls back to system preference; runs
-// before paint so light/dark doesn't flash on first load.
+// Runs before paint, so a saved theme does not flash.
 const themeBootstrap = `
-(function () {
-  try {
-    var saved = localStorage.getItem('cr-theme');
-    if (saved === 'dark' || saved === 'light') {
-      document.documentElement.setAttribute('data-theme', saved);
-    }
-  } catch (_) {}
-})();
+try {
+  var t = localStorage.getItem("cr-theme");
+  if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+} catch (_) {}
 `;
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable} h-full`} suppressHydrationWarning>
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="tile flex min-h-dvh flex-col">{children}</body>
     </html>
   );
 }

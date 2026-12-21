@@ -12,6 +12,8 @@ export default defineConfig({
     environment: "node",
     globalSetup: "tests/support/create-database.ts",
     setupFiles: "tests/support/use-database.ts",
+    // next-auth imports "next/server" without an extension, which plain Node refuses.
+    server: { deps: { inline: ["next-auth"] } },
     // Fixed values, so nothing from the developer's own environment leaks in.
     env: {
       TURSO_DATABASE_URL: "",

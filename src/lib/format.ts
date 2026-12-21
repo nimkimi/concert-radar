@@ -1,6 +1,6 @@
 export function formatDistanceKm(km: number | null): string | null {
   if (km == null) return null;
-  if (km < 1) return `${Math.round(km * 1000)} m away`;
+  if (km < 1) return "Less than 1 km away";
   if (km < 10) return `${km.toFixed(1)} km away`;
   return `${Math.round(km)} km away`;
 }
@@ -39,6 +39,23 @@ export function formatLongEventDate(date: Date, timezone: string): string {
 export function daysUntil(date: Date, timezone: string, now: Date = new Date()): number {
   const day = (d: Date) => Date.parse(dateGroupKey(d, timezone));
   return (day(date) - day(now)) / (24 * 60 * 60 * 1000);
+}
+
+/** "Today", "Tomorrow" or "In 12 days". */
+export function formatCountdown(date: Date, timezone: string, now?: Date): string {
+  const days = daysUntil(date, timezone, now);
+  if (days <= 0) return "Today";
+  return days === 1 ? "Tomorrow" : `In ${days} days`;
+}
+
+/** "14 Feb" */
+export function formatShortDate(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short" }).format(date);
+}
+
+/** "Sat" */
+export function formatWeekday(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, weekday: "short" }).format(date);
 }
 
 export function formatRelativeMinutes(from: Date | null): string {

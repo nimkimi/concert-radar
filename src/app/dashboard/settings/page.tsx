@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { AccountPanel } from "@/components/AccountPanel";
+import { PageHead } from "@/components/PageHead";
 import { SettingsForm } from "@/components/SettingsForm";
 import { auth } from "@/lib/auth/nextauth";
 import { prisma } from "@/lib/db";
@@ -24,33 +25,13 @@ export default async function SettingsPage() {
     },
   });
   if (!user) redirect("/");
+  const { name, email, ...settings } = user;
 
   return (
-    <>
-      <AppNav activeHref="/dashboard/settings" />
-      <main className="cr-frame-narrow pt-14 pb-24">
-        <h1
-          className="font-bold tracking-[-0.035em] leading-[1.05] mb-1.5"
-          style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}
-        >
-          Settings
-        </h1>
-        <p className="text-sm text-(--color-text-dim) mb-10">
-          Configure your location, notifications, and connected account.
-        </p>
-        <SettingsForm
-          initial={{
-            cityName: user.cityName,
-            latitude: user.latitude,
-            longitude: user.longitude,
-            radiusKm: user.radiusKm,
-            notificationsEnabled: user.notificationsEnabled,
-            notificationFrequency: user.notificationFrequency,
-            displayName: user.name,
-            email: user.email,
-          }}
-        />
-      </main>
-    </>
+    <div className="mx-auto max-w-3xl">
+      <PageHead title="Settings" />
+      <SettingsForm initial={settings} email={email} />
+      <AccountPanel name={name} email={email} />
+    </div>
   );
 }

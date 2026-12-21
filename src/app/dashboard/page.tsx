@@ -1,35 +1,30 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
-import { ConcertCard } from "@/components/ConcertCard";
-import { ConcertHero } from "@/components/ConcertHero";
-import { SyncNowButton } from "@/components/SyncNowButton";
+import { Letters } from "@/components/Letters";
+import { Notice } from "@/components/Notice";
+import { PageHead } from "@/components/PageHead";
+import { RefreshUntilReady } from "@/components/RefreshUntilReady";
+import { ShowRow } from "@/components/ShowRow";
+import { SyncButton } from "@/components/SyncButton";
 import { auth } from "@/lib/auth/nextauth";
 import { prisma } from "@/lib/db";
-import { getDedupedConcertsForUser } from "@/lib/sync";
-import { groupByHorizon } from "@/lib/time-horizon";
-import { normalizeArtistName } from "@/lib/normalize";
 import {
-  daysUntil,
+  formatCountdown,
   formatDistanceKm,
   formatEventTime,
-  formatLongEventDate,
   formatRelativeMinutes,
+  formatShortDate,
+  formatWeekday,
 } from "@/lib/format";
+import { getDedupedConcertsForUser } from "@/lib/sync";
+import { groupByHorizon } from "@/lib/time-horizon";
 
 export const dynamic = "force-dynamic";
 
-function shortDatePill(d: Date, tz: string): string {
-  // "FRI · MAY 29" in venue tz
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).formatToParts(d);
-  const get = (t: string) => fmt.find((p) => p.type === t)?.value ?? "";
-  return `${get("weekday").toUpperCase()} · ${get("month").toUpperCase()} ${get("day")}`;
-}
+type Show = Awaited<ReturnType<typeof getDedupedConcertsForUser>>[number];
+
+// The first check takes a few minutes at most. After this, assume it failed.
+const FIRST_CHECK_MS = 6 * 60_000;
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -38,138 +33,116 @@ export default async function DashboardPage() {
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
-      name: true,
       cityName: true,
       radiusKm: true,
       lastConcertSyncAt: true,
+      createdAt: true,
+      _count: { select: { trackedArtists: { where: { isExcluded: false } } } },
     },
   });
   if (!user) redirect("/");
 
-  const tracked = await prisma.trackedArtist.findMany({
-    where: { userId: session.user.id, isExcluded: false },
-    select: { name: true, imageUrl: true },
-  });
-  const trackedCount = tracked.length;
-  const imageByArtist = new Map<string, string | null>();
-  for (const a of tracked) imageByArtist.set(normalizeArtistName(a.name), a.imageUrl);
+  const shows = await getDedupedConcertsForUser(prisma, session.user.id);
+  const [next, ...later] = shows;
+  const firstCheck =
+    !user.lastConcertSyncAt && Date.now() - user.createdAt.getTime() < FIRST_CHECK_MS;
 
-  const groups = await getDedupedConcertsForUser(prisma, session.user.id);
-  const cityLabel = user.cityName ?? "you";
-  const radiusLabel = user.radiusKm === 9999 ? "country-wide" : `within ${user.radiusKm} km`;
-
-  // Hero = the very next concert. Time-horizon groups exclude it.
-  const hero = groups[0] ?? null;
-  const tail = groups.slice(1);
-  const horizons = groupByHorizon(tail, (g) => g.representative.eventDate);
+  const count = `${shows.length} ${shows.length === 1 ? "show" : "shows"}`;
+  const everywhere = !user.cityName || user.radiusKm === 9999;
+  const sub = [
+    everywhere ? "Norway, Sweden and Denmark" : `Within ${user.radiusKm} km`,
+    `${user._count.trackedArtists} artists`,
+    user.lastConcertSyncAt ? `checked ${formatRelativeMinutes(user.lastConcertSyncAt)}` : "not checked yet",
+  ].join(" · ");
 
   return (
     <>
-      <AppNav activeHref="/dashboard" />
-      <main className="cr-frame-wide pt-10 pb-24">
-        <div className="flex justify-between items-end gap-6 flex-wrap mb-8">
-          <div>
-            <h1
-              className="font-bold tracking-[-0.035em] leading-[1.05]"
-              style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}
-            >
-              {groups.length} upcoming {groups.length === 1 ? "show" : "shows"}{" "}
-              <span className="text-(--color-green)">near {cityLabel}</span>
-            </h1>
-            <div className="text-sm text-(--color-text-dim) mt-1.5">
-              {radiusLabel} · {trackedCount} {trackedCount === 1 ? "artist" : "artists"} tracked · last synced {formatRelativeMinutes(user.lastConcertSyncAt)}
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-(--color-bg-subtle) border border-(--color-border) text-sm text-(--color-text-dim)">
-            <SyncNowButton />
-          </div>
+      <PageHead title={firstCheck ? "Your shows" : everywhere ? count : `${count} near ${user.cityName}`} sub={firstCheck ? undefined : sub}>
+        {!firstCheck && <SyncButton kind="shows" />}
+      </PageHead>
+
+      {!user.cityName && (
+        <div className="mb-8">
+          <Notice sign="Where to?" title="Pick your city">
+            <p className="mb-5">Until you do, we show and email concerts from all of Norway, Sweden and Denmark.</p>
+            <Link href="/dashboard/settings" className="btn btn-sign">Pick a city</Link>
+          </Notice>
         </div>
+      )}
 
-        {groups.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <>
-            {hero && (
-              <ConcertHero
-                href={`/dashboard/concerts/${hero.representative.id}`}
-                imageUrl={imageByArtist.get(normalizeArtistName(hero.representative.artistName)) ?? null}
-                artistName={hero.representative.artistName}
-                venueName={hero.representative.venueName}
-                city={hero.representative.venueCity}
-                longDate={formatLongEventDate(hero.representative.eventDate, hero.representative.venueTimezone)}
-                time={formatEventTime(hero.representative.eventDate, hero.representative.venueTimezone)}
-                timezone={hero.representative.venueTimezone}
-                distanceLabel={formatDistanceKm(hero.distanceKm)}
-                daysUntil={daysUntil(hero.representative.eventDate, hero.representative.venueTimezone)}
-                sources={hero.sources}
-                ticketUrl={hero.representative.ticketUrl}
-              />
-            )}
-
-            {horizons.length === 0 && hero && (
-              <div className="rounded-xl border border-dashed border-(--color-border-strong) bg-(--color-bg-subtle) p-12 text-center">
-                <h3 className="text-base font-semibold mb-1.5">That&apos;s your only show on the radar right now.</h3>
-                <p className="text-sm text-(--color-text-dim) max-w-md mx-auto">
-                  Tours get announced 3–6 months ahead. We check every day and email you when something new turns up.
-                </p>
-              </div>
-            )}
-
-            {horizons.map(({ horizon, meta, items }) => (
-              <section key={horizon} className="mb-12">
-                <div className="flex items-baseline justify-between mb-4">
-                  <h3 className="cr-section-label">
-                    {meta.title}
-                    <span className="count">{items.length}</span>
-                  </h3>
-                  {meta.helper && (
-                    <span className="text-xs text-(--color-text-dim)">{meta.helper}</span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {items.map((g) => {
-                    const rep = g.representative;
-                    return (
-                      <ConcertCard
-                        key={g.key}
-                        href={`/dashboard/concerts/${rep.id}`}
-                        imageUrl={imageByArtist.get(normalizeArtistName(rep.artistName)) ?? null}
-                        artistName={rep.artistName}
-                        venueName={rep.venueName}
-                        city={rep.venueCity}
-                        datePill={shortDatePill(rep.eventDate, rep.venueTimezone)}
-                        time={formatEventTime(rep.eventDate, rep.venueTimezone)}
-                        distanceLabel={formatDistanceKm(g.distanceKm)}
-                        sources={g.sources}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </>
-        )}
-      </main>
+      {next ? (
+        <>
+          <NextShow show={next} />
+          {groupByHorizon(later, (s) => s.representative.eventDate).map(({ horizon, title, items }) => (
+            <section key={horizon} className="mt-10">
+              <h2 className="mb-3 text-2xl font-extrabold tracking-tight">{title}</h2>
+              <ul className="board pb-6">
+                {items.map((s) => <li key={s.key}><UpcomingShow show={s} /></li>)}
+              </ul>
+            </section>
+          ))}
+        </>
+      ) : firstCheck ? (
+        <Notice sign="One moment" title="We're looking for your shows">
+          <p>This is the first check, so it can take a few minutes. The page updates by itself.</p>
+          <RefreshUntilReady />
+        </Notice>
+      ) : (
+        <Notice sign="Nothing yet" title="None of your artists have a show here right now">
+          <p className="mb-5">We check again every morning and email you when one turns up. A longer distance finds more.</p>
+          <Link href="/dashboard/settings" className="btn">Change the distance</Link>
+        </Notice>
+      )}
     </>
   );
 }
 
-function EmptyState() {
+function details({ representative: c, distanceKm }: Show): string {
+  const weekday = formatWeekday(c.eventDate, c.venueTimezone);
+  const time = formatEventTime(c.eventDate, c.venueTimezone);
+  return [
+    c.status === "POSTPONED" ? "Postponed" : time === "Time TBA" ? `${weekday}, time TBA` : `${weekday} ${time}`,
+    formatDistanceKm(distanceKm),
+  ].filter(Boolean).join(" · ");
+}
+
+function UpcomingShow({ show }: { show: Show }) {
+  const c = show.representative;
   return (
-    <div className="rounded-xl border border-dashed border-(--color-border-strong) bg-(--color-bg-subtle) py-20 px-8 text-center">
-      <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-(--color-bg-elev) border border-(--color-border) grid place-items-center text-(--color-text-dim)">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <circle cx="12" cy="12" r="9" />
-          <polyline points="12 7 12 12 15 14" />
-        </svg>
+    <ShowRow
+      href={`/dashboard/concerts/${c.id}`}
+      date={formatShortDate(c.eventDate, c.venueTimezone)}
+      artist={c.artistName}
+      venue={`${c.venueName}, ${c.venueCity}`}
+      details={details(show)}
+    />
+  );
+}
+
+function NextShow({ show }: { show: Show }) {
+  const c = show.representative;
+  return (
+    <section className="board" aria-label="Next show">
+      <div className="text-[20cqw] @min-[44rem]:text-[12cqw]">
+        <h2 className="rail px-[clamp(0.75rem,2.5cqw,1.75rem)] pt-[0.32em] text-letter">
+          <Letters text={c.artistName} rail={[4.6, 7.9]} />
+        </h2>
       </div>
-      <h2 className="text-lg font-semibold mb-2">No upcoming shows yet.</h2>
-      <p className="text-sm text-(--color-text-soft) max-w-md mx-auto mb-6">
-        We&apos;ll keep checking every day. Try widening your radius, or hit sync to pull fresh data from Spotify and the ticket sources right now.
-      </p>
-      <Link href="/dashboard/settings" className="cr-btn cr-btn--secondary cr-btn--lg inline-flex">
-        Adjust radius in settings
-      </Link>
-    </div>
+      <div className="flex flex-col gap-5 px-[clamp(0.75rem,2.5cqw,1.75rem)] py-5 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-10">
+        <p className="text-[2rem] text-red-letter @min-[44rem]:text-[2.75rem]">
+          <Letters text={formatCountdown(c.eventDate, c.venueTimezone)} rail={[9, 9]} />
+        </p>
+        <p className="grow text-lg leading-snug text-ink-soft">
+          <strong className="text-ink">{c.venueName}, {c.venueCity}</strong><br />
+          {formatShortDate(c.eventDate, c.venueTimezone)} · {details(show)}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/dashboard/concerts/${c.id}`} className="btn max-sm:grow">Details</Link>
+          {show.ticketUrl && (
+            <a href={show.ticketUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sign max-sm:grow">Get tickets</a>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

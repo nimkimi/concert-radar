@@ -36,7 +36,12 @@ function rewriteLocation(res: Response): Response {
   // Mutate the existing Response.headers in place — copying via
   // `new Headers(res.headers)` collapses multiple Set-Cookie values
   // into one, which kills Auth.js's PKCE / session cookies.
-  res.headers.set("location", absolute.toString());
+  try {
+    res.headers.set("location", absolute.toString());
+  } catch {
+    // Failed sign-ins come from Response.redirect(): read-only, no cookies.
+    return Response.redirect(absolute, res.status);
+  }
   return res;
 }
 

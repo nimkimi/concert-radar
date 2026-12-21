@@ -1,61 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-type Theme = "light" | "dark";
+const DARK = "(prefers-color-scheme: dark)";
 
-function detect(): Theme {
-  if (typeof window === "undefined") return "light";
-  const saved = window.localStorage.getItem("cr-theme");
-  if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+function isDark(): boolean {
+  const chosen = document.documentElement.dataset.theme;
+  return chosen ? chosen === "dark" : window.matchMedia(DARK).matches;
 }
 
-export function ThemeToggle({ tone = "neutral" }: { tone?: "neutral" | "dark" }) {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
+function subscribe(onChange: () => void): () => void {
+  const system = window.matchMedia(DARK);
+  const chosen = new MutationObserver(onChange);
+  system.addEventListener("change", onChange);
+  chosen.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => {
+    system.removeEventListener("change", onChange);
+    chosen.disconnect();
+  };
+}
 
-  useEffect(() => {
-    setTheme(detect());
-    setMounted(true);
-  }, []);
+export function ThemeToggle() {
+  const dark = useSyncExternalStore(subscribe, isDark, () => false);
 
   function toggle() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.setAttribute("data-theme", next);
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
     try {
-      window.localStorage.setItem("cr-theme", next);
-    } catch (_) {}
+      localStorage.setItem("cr-theme", next);
+    } catch {}
   }
-
-  // tone="dark" is for placement over the landing hero (white-on-dark icons)
-  const cls =
-    tone === "dark"
-      ? "w-9 h-9 rounded-full bg-white/6 hover:bg-white/12 border border-white/12 text-white flex items-center justify-center transition-colors"
-      : "w-9 h-9 rounded-full bg-(--color-bg-elev) hover:bg-(--color-bg-subtle) border border-(--color-border) hover:border-(--color-border-strong) text-(--color-text) flex items-center justify-center transition-colors";
-
-  // Render a placeholder until mounted so SSR + first paint don't disagree.
-  const showSun = mounted && theme === "dark";
 
   return (
     <button
       type="button"
       onClick={toggle}
-      className={cls}
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-      title="Toggle theme"
+      aria-label={dark ? "Switch to day colours" : "Switch to night colours"}
+      className="grid size-11 place-items-center rounded-sm hover:bg-white/10"
     >
-      {showSun ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-        </svg>
-      ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-      )}
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {dark ? (
+          <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        ) : (
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        )}
+      </svg>
     </button>
   );
 }

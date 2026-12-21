@@ -1,424 +1,120 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import type { Place } from "@/lib/nominatim";
+import { useState } from "react";
+import { CityField, type City } from "./CityField";
 
-type RadiusValue = 25 | 50 | 100 | 9999;
-type Frequency = "INSTANT" | "DAILY_DIGEST";
+const DISTANCES = [
+  { km: 25, label: "25 km" },
+  { km: 50, label: "50 km" },
+  { km: 100, label: "100 km" },
+  { km: 9999, label: "All three countries" },
+];
 
-export type SettingsInitial = {
+const FREQUENCIES = [
+  { value: "DAILY_DIGEST", title: "One email a day", body: "All new shows together." },
+  { value: "INSTANT", title: "One email per show", body: "Sent after the same morning check." },
+] as const;
+
+export type Settings = {
   cityName: string | null;
   latitude: number | null;
   longitude: number | null;
   radiusKm: number;
   notificationsEnabled: boolean;
-  notificationFrequency: Frequency;
-  displayName: string | null;
-  email: string | null;
+  notificationFrequency: (typeof FREQUENCIES)[number]["value"];
 };
 
-const RADIUS_OPTIONS: { value: RadiusValue; label: string }[] = [
-  { value: 25, label: "25 km" },
-  { value: 50, label: "50 km" },
-  { value: 100, label: "100 km" },
-  { value: 9999, label: "Country-wide" },
-];
-
-const COUNTRY_NAME: Record<string, string> = {
-  NO: "Norway",
-  SE: "Sweden",
-  DK: "Denmark",
-};
-
-function normalizeInitialRadius(km: number): RadiusValue {
-  if (km <= 25) return 25;
-  if (km <= 50) return 50;
-  if (km <= 100) return 100;
-  return 9999;
-}
-
-export function SettingsForm({ initial }: { initial: SettingsInitial }) {
-  const [cityQuery, setCityQuery] = useState(initial.cityName ?? "");
-  const [selected, setSelected] = useState<Place | null>(
+export function SettingsForm({ initial, email }: { initial: Settings; email: string | null }) {
+  const [city, setCity] = useState<City | null>(
     initial.cityName && initial.latitude != null && initial.longitude != null
-      ? { name: initial.cityName, lat: initial.latitude, lon: initial.longitude, country: "NO" }
+      ? { name: initial.cityName, lat: initial.latitude, lon: initial.longitude }
       : null,
   );
-  const [suggestions, setSuggestions] = useState<Place[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [radius, setRadius] = useState<RadiusValue>(normalizeInitialRadius(initial.radiusKm));
-  const [notificationsEnabled, setNotificationsEnabled] = useState(initial.notificationsEnabled);
-  const [frequency, setFrequency] = useState<Frequency>(initial.notificationFrequency);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [pending, startTransition] = useTransition();
+  const [km, setKm] = useState((DISTANCES.find((d) => initial.radiusKm <= d.km) ?? DISTANCES[3]).km);
+  const [emails, setEmails] = useState(initial.notificationsEnabled);
+  const [frequency, setFrequency] = useState(initial.notificationFrequency);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed" | "no-city">("idle");
 
-  const debounceRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    const q = cityQuery.trim();
-    if (q.length < 2 || q === selected?.name) {
-      setSuggestions([]);
-      return;
-    }
-    debounceRef.current = window.setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/cities?q=${encodeURIComponent(q)}`);
-        if (!res.ok) return;
-        const places = (await res.json()) as Place[];
-        setSuggestions(places);
-      } catch {
-        setSuggestions([]);
-      }
-    }, 300);
-    return () => {
-      if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    };
-  }, [cityQuery, selected]);
-
-  function chooseCity(p: Place) {
-    setSelected(p);
-    setCityQuery(p.name);
-    setSuggestions([]);
-    setShowSuggestions(false);
-  }
-
-  function save() {
-    if (!selected) {
-      setStatus("error");
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!city) {
+      setStatus("no-city");
+      document.getElementById("city")?.focus();
       return;
     }
     setStatus("saving");
-    startTransition(async () => {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cityName: selected.name,
-          latitude: selected.lat,
-          longitude: selected.lon,
-          radiusKm: radius,
-          notificationsEnabled,
-          notificationFrequency: frequency,
-        }),
-      });
-      setStatus(res.ok ? "saved" : "error");
-      if (res.ok) window.setTimeout(() => setStatus("idle"), 2000);
-    });
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cityName: city.name,
+        latitude: city.lat,
+        longitude: city.lon,
+        radiusKm: km,
+        notificationsEnabled: emails,
+        notificationFrequency: frequency,
+      }),
+    }).catch(() => null);
+    setStatus(res?.ok ? "saved" : "failed");
   }
 
-  async function deleteAccount() {
-    if (
-      !window.confirm(
-        "Permanently delete your Concert Radar account?\n\nThis removes your tracked artists, " +
-          "notification history, and stored Spotify tokens. This action cannot be undone.",
-      )
-    ) {
-      return;
-    }
-    const res = await fetch("/api/account/delete", { method: "POST" });
-    if (!res.ok) {
-      window.alert("Couldn't delete the account — please try again.");
-      return;
-    }
-    window.location.href = "/";
-  }
+  // Any change makes the last message out of date.
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setStatus("idle");
+  };
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      {/* LOCATION */}
-      <Panel
-        title="Where you live"
-        sub="We use this to compute distance to each venue and to filter the daily sync."
-      >
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="city" className="text-[13px] font-medium text-(--color-text-soft)">
-            City
-          </label>
-          <div className="relative">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-(--color-text-dim) pointer-events-none">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
-            </span>
-            <input
-              id="city"
-              className="w-full pl-10 pr-4 py-3 bg-(--color-bg) border border-(--color-border) rounded-lg text-(--color-text) text-sm font-medium outline-none focus:border-(--color-green) hover:border-(--color-border-strong) transition-colors"
-              type="text"
-              value={cityQuery}
-              placeholder="Search for your city…"
-              onChange={(e) => {
-                setCityQuery(e.target.value);
-                setShowSuggestions(true);
-                if (selected && e.target.value !== selected.name) setSelected(null);
-              }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => window.setTimeout(() => setShowSuggestions(false), 150)}
-              aria-autocomplete="list"
-              aria-expanded={showSuggestions && suggestions.length > 0}
-            />
-            {showSuggestions && suggestions.length > 0 && (
-              <div
-                className="absolute top-[calc(100%+6px)] left-0 right-0 bg-(--color-bg-elev) border border-(--color-border) rounded-lg p-1.5 z-10"
-                style={{ boxShadow: "var(--shadow-md)" }}
-              >
-                {suggestions.map((p, i) => (
-                  <button
-                    key={`${p.name}-${p.lat}-${p.lon}-${i}`}
-                    type="button"
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-(--color-bg-subtle) text-left text-sm"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      chooseCity(p);
-                    }}
-                  >
-                    <span className="font-medium">{p.name}</span>
-                    <span className="text-xs text-(--color-text-dim)">
-                      {COUNTRY_NAME[p.country] ?? p.country}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+    <form onSubmit={save} className="board">
+      <section className="px-5 py-7 md:px-8 md:py-9">
+        <h2 className="mb-5 text-2xl font-extrabold tracking-tight">Where you go to concerts</h2>
+        <CityField value={city} onChange={edit(setCity)} />
+        <fieldset className="mt-7">
+          <legend className="mb-2 font-bold">Distance</legend>
+          <div className="choices">
+            {DISTANCES.map((d) => (
+              <label key={d.km}>
+                <input type="radio" name="km" checked={km === d.km} onChange={() => edit(setKm)(d.km)} />
+                {d.label}
+              </label>
+            ))}
           </div>
-          {selected && (
-            <span className="text-xs text-(--color-text-dim)">
-              Pinned to {selected.lat.toFixed(3)}, {selected.lon.toFixed(3)}
-            </span>
-          )}
-        </div>
+        </fieldset>
+      </section>
 
-        <div className="flex flex-col gap-1.5 mt-5">
-          <label className="text-[13px] font-medium text-(--color-text-soft)">Radius</label>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-1 p-1 bg-(--color-bg-subtle) rounded-xl">
-            {RADIUS_OPTIONS.map((opt) => {
-              const active = radius === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setRadius(opt.value)}
-                  className={`flex-1 py-2.5 px-3 rounded-lg text-[13px] font-medium transition-all ${
-                    active
-                      ? "bg-(--color-bg-elev) text-(--color-text)"
-                      : "bg-transparent text-(--color-text-soft) hover:text-(--color-text)"
-                  }`}
-                  style={active ? { boxShadow: "0 1px 3px rgba(0,0,0,0.06)" } : undefined}
-                  aria-pressed={active}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-xs text-(--color-text-dim) mt-0.5">
-            Country-wide pulls events from Norway, Sweden, and Denmark.
+      <section className="border-t-[3px] border-rail px-5 py-7 md:px-8 md:py-9">
+        <h2 className="mb-4 text-2xl font-extrabold tracking-tight">Email</h2>
+        <label className="flex cursor-pointer items-center justify-between gap-6">
+          <span>
+            <span className="block font-bold">Email me about new shows</span>
+            <span className="text-ink-soft">{email ? `To ${email}. ` : "Your Spotify account has no email address. "}No new shows, no email.</span>
           </span>
-        </div>
-      </Panel>
-
-      {/* NOTIFICATIONS */}
-      <Panel
-        title="Email notifications"
-        sub="When and how we reach out. We never email when there's nothing to say."
-      >
-        <ToggleRow
-          label="Notifications"
-          sub="Master switch. Turn this off and we'll stop emailing entirely."
-          value={notificationsEnabled}
-          onChange={setNotificationsEnabled}
-        />
-
-        <div className="flex flex-col gap-1.5 mt-5">
-          <label className="text-[13px] font-medium text-(--color-text-soft)">Frequency</label>
-          <div className="flex flex-col gap-2">
-            {(
-              [
-                {
-                  v: "DAILY_DIGEST",
-                  title: "Daily digest",
-                  desc: "New shows together in one email. No new shows, no email.",
-                  meta: "Mornings",
-                },
-                {
-                  v: "INSTANT",
-                  title: "One email per show",
-                  desc: "A separate email for each new show, from the same daily check.",
-                  meta: "Mornings",
-                },
-              ] as const
-            ).map((o) => {
-              const active = frequency === o.v;
-              return (
-                <button
-                  key={o.v}
-                  type="button"
-                  onClick={() => setFrequency(o.v)}
-                  disabled={!notificationsEnabled}
-                  className={`flex items-start gap-3 px-4 py-3.5 rounded-lg border text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                    active
-                      ? "border-(--color-green) bg-(--color-green-soft)"
-                      : "border-(--color-border) hover:border-(--color-border-strong)"
-                  }`}
-                  aria-pressed={active}
-                >
-                  <span
-                    className={`w-4 h-4 rounded-full mt-0.5 flex-shrink-0 relative ${
-                      active
-                        ? "border-2 border-(--color-green)"
-                        : "border-2 border-(--color-border-strong)"
-                    }`}
-                  >
-                    {active && (
-                      <span
-                        className="absolute rounded-full"
-                        style={{
-                          inset: 2,
-                          background: "var(--color-green)",
-                        }}
-                      />
-                    )}
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-sm font-medium">{o.title}</span>
-                    <span className="block text-[13px] text-(--color-text-dim) mt-0.5">{o.desc}</span>
-                  </span>
-                  <span className="text-xs text-(--color-text-dim) font-medium">{o.meta}</span>
-                </button>
-              );
-            })}
+          <input type="checkbox" role="switch" className="switch" checked={emails} onChange={(e) => edit(setEmails)(e.target.checked)} />
+        </label>
+        <fieldset disabled={!emails} className="mt-6 disabled:opacity-55">
+          <legend className="sr-only">How often</legend>
+          <div className="choices">
+            {FREQUENCIES.map((f) => (
+              <label key={f.value} className="grow basis-60 place-items-start! py-3!">
+                <input type="radio" name="frequency" checked={frequency === f.value} onChange={() => edit(setFrequency)(f.value)} />
+                {f.title}
+                <span className="block font-normal">{f.body}</span>
+              </label>
+            ))}
           </div>
-        </div>
-      </Panel>
+        </fieldset>
+      </section>
 
-      {/* ACCOUNT */}
-      <Panel
-        title="Connected account"
-        sub="Read-only Spotify connection. We never modify your playlists or library."
-      >
-        <div className="flex items-center gap-3.5 p-4 rounded-lg bg-(--color-bg) border border-(--color-border)">
-          <div
-            className="w-9 h-9 rounded-full flex-shrink-0"
-            style={{
-              background: "linear-gradient(135deg, var(--color-green), #19a448)",
-            }}
-            aria-hidden
-          />
-          <div className="flex-1">
-            <div className="text-sm font-medium">
-              {initial.displayName ?? "Spotify user"}
-            </div>
-            <div className="text-xs text-(--color-text-dim) mt-0.5">
-              {initial.email || "no email on Spotify profile"}
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-(--color-green) px-2.5 py-1 rounded-full bg-(--color-green-soft)">
-            <span className="w-1.5 h-1.5 rounded-full bg-(--color-green)" />
-            Connected
-          </span>
-        </div>
-      </Panel>
-
-      {/* DANGER */}
-      <Panel
-        title="Danger zone"
-        sub="These actions can't be undone."
-        danger
-      >
-        <div className="flex items-start justify-between gap-6">
-          <div>
-            <h3 className="text-sm font-medium">Delete account</h3>
-            <p className="text-[13px] text-(--color-text-dim) mt-0.5 leading-[1.5]">
-              Removes your account, history, encrypted tokens, and all notification logs. Permanent.
-            </p>
-          </div>
-          <button type="button" onClick={deleteAccount} className="cr-btn cr-btn--danger flex-shrink-0">
-            Delete account
-          </button>
-        </div>
-      </Panel>
-
-      {/* SAVE BAR */}
-      <div
-        className="sticky bottom-6 flex justify-end gap-2.5 p-3 mt-6 bg-(--color-bg-elev) border border-(--color-border) rounded-xl"
-        style={{ boxShadow: "var(--shadow-md)" }}
-      >
-        {status === "saved" && (
-          <span className="text-sm text-(--color-green) font-medium px-3 self-center">
-            ✓ Saved
-          </span>
-        )}
-        {status === "error" && (
-          <span className="text-sm text-(--color-red) px-3 self-center">
-            {selected ? "Something went wrong" : "Pick a city first"}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={save}
-          disabled={pending || !selected}
-          className="cr-btn cr-btn--primary"
-        >
-          {status === "saving" ? "Saving…" : "Save changes"}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t-[3px] border-rail px-5 py-6 md:px-8">
+        <button type="submit" disabled={status === "saving"} className="btn btn-sign max-sm:w-full">
+          {status === "saving" ? "Saving…" : "Save"}
         </button>
+        <p role="status" className={status === "failed" || status === "no-city" ? "font-bold text-red-letter" : "font-bold"}>
+          {status === "saved" && "Saved."}
+          {status === "failed" && "Not saved. Try again in a moment."}
+          {status === "no-city" && "Pick a city from the list first."}
+        </p>
       </div>
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  sub,
-  children,
-  danger = false,
-}: {
-  title: string;
-  sub: string;
-  children: React.ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <section
-      className={`cr-card overflow-hidden ${
-        danger ? "border-[rgba(217,45,32,0.25)] dark:border-[rgba(248,113,113,0.25)]" : ""
-      }`}
-    >
-      <div className="px-6 py-5 border-b border-(--color-border)">
-        <h2 className={`text-base font-semibold tracking-[-0.015em] ${danger ? "text-(--color-red)" : ""}`}>
-          {title}
-        </h2>
-        <p className="text-[13px] text-(--color-text-dim) mt-1">{sub}</p>
-      </div>
-      <div className="px-6 py-6 flex flex-col gap-5">{children}</div>
-    </section>
-  );
-}
-
-function ToggleRow({
-  label,
-  sub,
-  value,
-  onChange,
-}: {
-  label: string;
-  sub: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-6">
-      <div>
-        <h3 className="text-sm font-medium">{label}</h3>
-        <p className="text-[13px] text-(--color-text-dim) mt-0.5 leading-[1.5]">{sub}</p>
-      </div>
-      <button
-        type="button"
-        aria-pressed={value}
-        onClick={() => onChange(!value)}
-        className="cr-switch flex-shrink-0 mt-0.5"
-        aria-label="Toggle notifications"
-      />
-    </div>
+    </form>
   );
 }
