@@ -214,6 +214,28 @@ describe("runSyncForUser", () => {
     expect(syncLogs[0]).toMatchObject({ status: "FAIL", errorMessage: "Ticketmaster 401" });
   });
 
+  it("starts no new lookup after the deadline, and says how far it got", async () => {
+    const { prisma, syncLogs } = makeOrchestratorMockPrisma({ tracked: artists(5) });
+    let time = 1_000_000_000_000;
+    const slow: SourceAdapter = {
+      source: "TICKETMASTER",
+      fetchForArtist: vi.fn(async () => {
+        time += 1000;
+        return [];
+      }),
+    };
+
+    await runSyncForUser(prisma, "u1", {
+      adapters: [slow],
+      sleep: async () => {},
+      clock: () => time,
+      deadline: time + 2000,
+    });
+
+    expect(slow.fetchForArtist).toHaveBeenCalledTimes(2);
+    expect(syncLogs[0].errorMessage).toBe("stopped at the time limit after 2 of 5 artists");
+  });
+
   it("respects the 6h cache — re-running immediately doesn't call adapter again", async () => {
     const { prisma } = makeOrchestratorMockPrisma({
       tracked: [{ spotifyArtistId: "a1", name: "Artist", isExcluded: false }],

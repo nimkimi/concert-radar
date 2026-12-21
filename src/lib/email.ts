@@ -1,6 +1,7 @@
 import type { Concert, PrismaClient, User } from "@prisma/client";
 import { Resend } from "resend";
 import type { DashboardConcert } from "./dedup";
+import { env } from "./env";
 import { formatEventTime, formatLongEventDate } from "./format";
 
 export type ComposedEmail = {
@@ -252,12 +253,6 @@ export type SendOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-function required(name: "RESEND_API_KEY" | "RESEND_FROM"): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not configured`);
-  return value;
-}
-
 /**
  * Sends one email and logs its shows as notified. The log is written only
  * after Resend accepts the email, so a failed send is retried on the next run.
@@ -271,10 +266,10 @@ async function sendAndLog(
   opts: SendOptions,
 ): Promise<boolean> {
   if (!user.email) return false;
-  const resend = opts.resend ?? new Resend(required("RESEND_API_KEY"));
+  const resend = opts.resend ?? new Resend(env("RESEND_API_KEY"));
   // Resend reports failures in the result instead of throwing.
   const { error } = await resend.emails.send({
-    from: opts.from ?? required("RESEND_FROM"),
+    from: opts.from ?? env("RESEND_FROM"),
     to: user.email,
     subject: composed.subject,
     html: composed.html,

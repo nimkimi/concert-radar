@@ -1,29 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { runSyncForUser, getDedupedConcertsForUser } from "@/lib/sync";
-import {
-  createSpotifyClient,
-  syncArtistsForUser,
-} from "@/lib/spotify";
-import {
-  filterUnsent,
-  sendDigest,
-  sendInstantAlerts,
-} from "@/lib/email";
+import { filterUnsent, sendDigest, sendInstantAlerts } from "@/lib/email";
+import { env } from "@/lib/env";
+import { getDedupedConcertsForUser } from "@/lib/sync";
+import { SYNC_BUDGET_MS, syncUser } from "@/lib/sync-user";
+
+export const maxDuration = 300;
 
 // Vercel Cron hits this as GET; we also accept POST for manual triggering.
 async function handler(req: NextRequest): Promise<NextResponse> {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return new NextResponse("CRON_SECRET not configured", { status: 500 });
-
-  const provided = req.headers.get("authorization");
-  if (provided !== `Bearer ${secret}`) {
+  if (req.headers.get("authorization") !== `Bearer ${env("CRON_SECRET")}`) {
     return new NextResponse("unauthorized", { status: 401 });
   }
 
-  const users = await prisma.user.findMany();
+  const deadline = Date.now() + SYNC_BUDGET_MS;
+  // Longest-waiting first, so users this run has no time for lead the next one.
+  const users = await prisma.user.findMany({ orderBy: { lastConcertSyncAt: "asc" } });
   const report = {
     users: users.length,
+    usersSkipped: 0,
     artistsSynced: 0,
     concertsSynced: 0,
     digestsSent: 0,
@@ -31,21 +26,17 @@ async function handler(req: NextRequest): Promise<NextResponse> {
     errors: [] as { userId: string; message: string }[],
   };
 
-  for (const user of users) {
+  for (const [i, user] of users.entries()) {
+    if (Date.now() >= deadline) {
+      report.usersSkipped = users.length - i;
+      console.error(`[cron] time limit reached, ${report.usersSkipped} users left for the next run`);
+      break;
+    }
     try {
-      // Refresh artists, then concerts.
-      const spotify = createSpotifyClient(
-        prisma,
-        user.id,
-        process.env.TOKEN_ENCRYPTION_KEY!,
-        process.env.SPOTIFY_CLIENT_ID!,
-        process.env.SPOTIFY_CLIENT_SECRET!,
-      );
-      const artistResult = await syncArtistsForUser(prisma, user.id, spotify);
-      report.artistsSynced += artistResult.upserted;
-
-      const syncResult = await runSyncForUser(prisma, user.id);
-      report.concertsSynced += syncResult.newConcerts.length;
+      const synced = await syncUser(prisma, user.id, { deadline });
+      report.artistsSynced += synced.artistsSynced;
+      report.concertsSynced += synced.newConcerts.length;
+      if (synced.artistError) report.errors.push({ userId: user.id, message: synced.artistError });
 
       if (!user.notificationsEnabled) continue;
 

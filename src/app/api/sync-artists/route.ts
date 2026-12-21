@@ -8,13 +8,7 @@ export async function POST() {
   if (!session?.user?.id) return new NextResponse("unauthorized", { status: 401 });
 
   try {
-    const client = createSpotifyClient(
-      prisma,
-      session.user.id,
-      process.env.TOKEN_ENCRYPTION_KEY!,
-      process.env.SPOTIFY_CLIENT_ID!,
-      process.env.SPOTIFY_CLIENT_SECRET!,
-    );
+    const client = createSpotifyClient(prisma, session.user.id);
     const result = await syncArtistsForUser(prisma, session.user.id, client);
     return NextResponse.json(result);
   } catch (err) {

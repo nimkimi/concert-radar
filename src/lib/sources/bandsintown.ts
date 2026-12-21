@@ -1,5 +1,5 @@
 import { countryToTimezone, localDateTimeInTzToUtc } from "@/lib/geo";
-import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
+import { FETCH_TIMEOUT_MS, SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
 
 const BASE = "https://rest.bandsintown.com";
 
@@ -70,7 +70,7 @@ async function fetchForArtist({
   const url =
     `${BASE}/artists/${encodeURIComponent(artistName)}/events?` +
     `app_id=${encodeURIComponent(appId)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (res.status === 404) return []; // unknown artist
   // Bandsintown answers 403 to every request from an unregistered app_id.
   if (res.status === 401 || res.status === 403) {

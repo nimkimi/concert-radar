@@ -10,6 +10,9 @@ import { handlers } from "@/lib/auth/nextauth";
 // Rewriting Location is a no-op in production where req.url already
 // matches AUTH_URL.
 
+// A first sign-in runs a full sync after the response.
+export const maxDuration = 300;
+
 const { GET: rawGET, POST: rawPOST } = handlers;
 const PUBLIC_ORIGIN = (process.env.AUTH_URL ?? process.env.NEXTAUTH_URL ?? "")
   .replace(/\/+$/, "");

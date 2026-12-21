@@ -1,5 +1,8 @@
 import type { Source, ConcertStatus } from "@prisma/client";
 
+/** Upper limit for one request to a source. */
+export const FETCH_TIMEOUT_MS = 10_000;
+
 export type ConcertHit = {
   externalId: string;
   source: Source;

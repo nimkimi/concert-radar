@@ -2,7 +2,7 @@ import type { ConcertStatus } from "@prisma/client";
 import { TIME_TBA } from "@/lib/format";
 import { countryToTimezone, localDateTimeInTzToUtc } from "@/lib/geo";
 import { normalizeArtistName } from "@/lib/normalize";
-import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
+import { FETCH_TIMEOUT_MS, SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
 
 const SUPPORTED = new Set(["NO", "SE", "DK"]);
 const BASE = "https://app.ticketmaster.com/discovery/v2/events.json";
@@ -122,7 +122,9 @@ async function fetchForArtist({
 
   const hits: ConcertHit[] = [];
   for (let page = 0, pages = 1; page < Math.min(pages, MAX_PAGES); page++) {
-    const res = await fetch(`${url}&page=${page}`);
+    const res = await fetch(`${url}&page=${page}`, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     if (res.status === 401 || res.status === 403) {
       throw new SourceUnavailableError(`Ticketmaster ${res.status}`);
     }

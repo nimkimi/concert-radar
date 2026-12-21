@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import NextAuth, { customFetch } from "next-auth";
 import Spotify from "next-auth/providers/spotify";
 import type { AdapterUser } from "next-auth/adapters";
 import { encryptedPrismaAdapter } from "./encrypted-adapter";
 import { prisma } from "@/lib/db";
+import { SYNC_BUDGET_MS, syncUser } from "@/lib/sync-user";
 
 const SCOPES = [
   "user-top-read",
@@ -109,27 +111,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    // Fire-and-forget first-login artist sync. Failures are swallowed so a
-    // flaky Spotify response can never block a fresh sign-in; the user can
-    // retry via the "Re-sync from Spotify" button (wired in Task 11).
+    // First login: fill the dashboard in the background, once the sign-in
+    // response is out. If it fails, "Sync now" does the same job.
     async signIn({ user, isNewUser }) {
-      if (!isNewUser || !user?.id) return;
       const userId = user.id;
-      void (async () => {
-        try {
-          const { createSpotifyClient, syncArtistsForUser } = await import("@/lib/spotify");
-          const client = createSpotifyClient(
-            prisma,
-            userId,
-            process.env.TOKEN_ENCRYPTION_KEY!,
-            process.env.SPOTIFY_CLIENT_ID!,
-            process.env.SPOTIFY_CLIENT_SECRET!,
-          );
-          await syncArtistsForUser(prisma, userId, client);
-        } catch (err) {
-          console.error("[first-login artist sync] failed:", err);
-        }
-      })();
+      if (!isNewUser || !userId) return;
+      after(() => syncUser(prisma, userId, { deadline: Date.now() + SYNC_BUDGET_MS }));
     },
   },
 });
