@@ -7,8 +7,8 @@ import {
 } from "@/lib/spotify";
 import {
   filterUnsent,
-  recordAndSendDigest,
-  recordAndSendInstant,
+  sendDigest,
+  sendInstantAlerts,
 } from "@/lib/email";
 
 // Vercel Cron hits this as GET; we also accept POST for manual triggering.
@@ -59,13 +59,9 @@ async function handler(req: NextRequest): Promise<NextResponse> {
       if (unsent.length === 0) continue;
 
       if (user.notificationFrequency === "DAILY_DIGEST") {
-        const r = await recordAndSendDigest(prisma, user, unsent);
-        if (r.sent) report.digestsSent += 1;
+        if (await sendDigest(prisma, user, unsent)) report.digestsSent += 1;
       } else {
-        for (const c of unsent) {
-          const r = await recordAndSendInstant(prisma, user, c);
-          if (r.sent) report.instantsSent += 1;
-        }
+        report.instantsSent += await sendInstantAlerts(prisma, user, unsent);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
