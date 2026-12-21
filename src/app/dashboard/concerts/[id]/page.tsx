@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { Source } from "@prisma/client";
 import { AppNav } from "@/components/AppNav";
-import { SourceBadge } from "@/components/SourceBadge";
+import { SOURCE_LABEL, SourceBadge } from "@/components/SourceBadge";
 import { ShareButton } from "@/components/ShareButton";
 import { auth } from "@/lib/auth/nextauth";
 import { prisma } from "@/lib/db";
@@ -18,13 +17,6 @@ import {
 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-const SOURCE_LABEL: Record<Source, string> = {
-  TICKETMASTER: "Ticketmaster",
-  BANDSINTOWN: "Bandsintown",
-  SONGKICK: "Songkick",
-  BILLETTO: "Billetto",
-};
 
 const STATUS_LABEL = {
   UPCOMING: "Upcoming",
@@ -167,7 +159,7 @@ export default async function ConcertDetailPage({
 
             <div className="flex gap-1.5 mb-6">
               {sources.map((s) => (
-                <SourceBadge key={s} source={s} size="full" />
+                <SourceBadge key={s} source={s} />
               ))}
             </div>
 
@@ -210,7 +202,7 @@ export default async function ConcertDetailPage({
                   key={row.id}
                   className="flex items-center gap-4 p-4 border border-(--color-border) rounded-xl bg-(--color-bg-elev)"
                 >
-                  <SourceBadge source={row.source} size="full" />
+                  <SourceBadge source={row.source} />
                   <div className="flex-1 min-w-0">
                     {row.ticketUrl && (
                       <div className="text-xs text-(--color-text-dim) truncate">

@@ -3,8 +3,6 @@ import { z } from "zod";
 import { auth } from "@/lib/auth/nextauth";
 import { prisma } from "@/lib/db";
 
-const RADIUS_VALUES = [25, 50, 100, 9999] as const;
-
 const Body = z.object({
   cityName: z.string().min(1).max(120),
   latitude: z.number().min(-90).max(90),
@@ -28,10 +26,6 @@ export async function POST(req: NextRequest) {
     parsed = Body.parse(await req.json());
   } catch {
     return new NextResponse("bad request", { status: 400 });
-  }
-
-  if (!RADIUS_VALUES.includes(parsed.radiusKm)) {
-    return new NextResponse("bad radius", { status: 400 });
   }
 
   await prisma.user.update({

@@ -11,7 +11,6 @@ const LINKS: NavLink[] = [
 
 export type AppNavProps = {
   activeHref?: string;
-  userName?: string;
 };
 
 export function AppNav({ activeHref }: AppNavProps) {

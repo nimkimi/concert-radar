@@ -160,28 +160,10 @@
     background: var(--color-red); color: #fff;
   }
   .cr-btn--danger:hover:not(:disabled) { filter: brightness(0.92); }
-  .cr-btn--danger-ghost {
-    background: transparent; color: var(--color-red); border-color: currentColor;
-  }
-  .cr-btn--danger-ghost:hover:not(:disabled) { background: var(--color-red-soft); }
   .cr-btn--lg {
     padding: 14px 22px; font-size: 15px; border-radius: var(--radius-md);
   }
   .cr-btn--pill { border-radius: var(--radius-pill); }
-
-  /* ------ Chip ------ */
-  .cr-chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 12px; border-radius: var(--radius-pill);
-    background: var(--color-bg-elev); border: 1px solid var(--color-border);
-    font-size: 13px; font-weight: 500; color: var(--color-text-soft);
-    cursor: pointer; transition: all 0.15s var(--ease-out);
-  }
-  .cr-chip:hover { border-color: var(--color-border-strong); color: var(--color-text); }
-  .cr-chip--active {
-    background: var(--color-text); color: var(--color-bg);
-    border-color: var(--color-text);
-  }
 
   /* ------ Source badge (Ticketmaster = green; rest = neutral) ------ */
   .cr-source {
@@ -245,23 +227,6 @@
     backdrop-filter: saturate(180%) blur(12px);
     -webkit-backdrop-filter: saturate(180%) blur(12px);
     border-bottom: 1px solid var(--color-border);
-  }
-
-  /* ------ Skeleton shimmer ------ */
-  .cr-skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--color-bg-subtle) 0%,
-      var(--color-border) 50%,
-      var(--color-bg-subtle) 100%
-    );
-    background-size: 200% 100%;
-    animation: cr-shimmer 1.6s ease-in-out infinite;
-    border-radius: var(--radius-md);
-  }
-  @keyframes cr-shimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
   }
 
   /* ------ Pulse dot (sync status) ------ */

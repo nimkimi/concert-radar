@@ -2,7 +2,7 @@
 
 # Concert Radar
 
-A Spotify-connected concert discovery app that alerts users when artists they love announce shows within their chosen distance. Aggregates Ticketmaster + Bandsintown (with Songkick + Billetto behind feature flags).
+A Spotify-connected concert discovery app that alerts users when artists they love announce shows within their chosen distance. Aggregates Ticketmaster + Bandsintown.
 
 ## Source of truth
 
@@ -26,11 +26,7 @@ This project was bootstrapped using `nimkimi/project-ideas/BUILD_PROCESS.md` and
 
 ## Repo visibility
 
-This repo is **private** (flipped 2026-05-18 after first prod deploy). This is the exception to `BUILD_PROCESS.md`'s default of public repos — the default still holds for future projects, but Concert Radar stays private going forward. Practical impact:
-
-- The `[repo](...)` link in `nimkimi/project-ideas/PROJECTS.md` was replaced with a `🔒 private` marker
-- Anyone needing access must be added via GitHub Settings → Collaborators
-- Vercel's GitHub integration is OAuth-based and continues to deploy automatically
+This repo is **public**. Keep commit and PR text neutral, and never commit secrets or personal data.
 
 ## Current state — v2 redesign + mobile shipped (2026-05-19)
 
@@ -44,7 +40,7 @@ This repo is **private** (flipped 2026-05-18 after first prod deploy). This is t
 
 See [PLAN.md → Post-MVP follow-ups](./PLAN.md#post-mvp-follow-ups) for the open tech-debt issues. Phase C (artist source transparency — adds the `TrackedArtist.source` schema field for Top tier / Followed / Saved albums grouping on the Artists page) is the next planned vertical-slice piece of work.
 
-**Tests:** 123 passing across 17 files. Run with `npm test`. `npm run build` clean.
+**Tests:** `npm test` needs no setup: it builds a throwaway database from the migrations. CI runs the tests and the build on every pull request.
 
 **Environment quirks that bit us during #5 (documented for future Claude):**
 - Spotify dashboard rejects `http://localhost` callbacks → use `127.0.0.1` everywhere.
@@ -58,9 +54,9 @@ See [PLAN.md → Post-MVP follow-ups](./PLAN.md#post-mvp-follow-ups) for the ope
 - Responsive: single `md` breakpoint (768px) splits desktop nav vs bottom tab bar. See `src/components/MobileTabBar.tsx`.
 - Prisma 6 + SQLite locally / **Turso (libsql)** in prod via the `@prisma/adapter-libsql` driver adapter — same schema dialect, runtime swap in `src/lib/db.ts`
 - NextAuth v5 with Spotify OAuth + custom AES-GCM encrypted-token adapter
-- Vitest (unit + integration with recorded fixtures)
+- Vitest: `tests/unit` with recorded fixtures, `tests/integration` against a real SQLite database
 - Vercel Cron · Resend email
-- Concert sources: Ticketmaster, Bandsintown (active); Songkick, Billetto (flag-gated, default off)
+- Concert sources: Ticketmaster, Bandsintown
 
 ## Local development
 
@@ -93,7 +89,6 @@ When `TURSO_DATABASE_URL` is unset (the default for `.env.local`), Prisma uses t
    - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
    - `TICKETMASTER_API_KEY`, `BANDSINTOWN_APP_ID`
    - `RESEND_API_KEY`, `RESEND_FROM`
-   - `ENABLE_SONGKICK=false`, `ENABLE_BILLETTO=false`
 5. **Spotify dashboard** → app → add the production callback URL: `https://your-domain.vercel.app/api/auth/callback/spotify`.
 6. **Push to `main`** — Vercel runs `prisma generate && next build` and registers the daily cron from `vercel.json`.
 

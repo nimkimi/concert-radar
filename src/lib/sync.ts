@@ -1,5 +1,6 @@
 import type { Concert, PrismaClient, Source, TrackedArtist, User } from "@prisma/client";
-import { activeAdapters as defaultActiveAdapters } from "./sources/registry";
+import { bandsintown } from "./sources/bandsintown";
+import { ticketmaster } from "./sources/ticketmaster";
 import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./sources/types";
 import { groupForDashboard, type DashboardConcert } from "./dedup";
 import { normalizeArtistName } from "./normalize";
@@ -52,7 +53,7 @@ export async function runSyncForUser(
   userId: string,
   opts: RunSyncOptions = {},
 ): Promise<RunSyncResult> {
-  const adapters = opts.adapters ?? defaultActiveAdapters();
+  const adapters = opts.adapters ?? [ticketmaster, bandsintown];
   const now = opts.now ?? (() => new Date());
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const clock = opts.clock ?? (() => Date.now());
@@ -215,18 +216,4 @@ function filterByRadius(concerts: Concert[], user: User): Concert[] {
     const d = distanceFor(c, user);
     return d == null || d <= user.radiusKm;
   });
-}
-
-// Re-export so consumers don't have to know about the internal split.
-export type { DashboardConcert };
-export { normalizeArtistName };
-
-// Helper for callers that already have an `artists` list and want to know
-// if a tracked artist still has any upcoming row attached.
-export function _matchTrackedArtists(
-  concerts: Concert[],
-  tracked: Pick<TrackedArtist, "name">[],
-): Concert[] {
-  const names = new Set(tracked.map((a) => normalizeArtistName(a.name)));
-  return concerts.filter((c) => names.has(normalizeArtistName(c.artistName)));
 }

@@ -53,32 +53,11 @@ export function formatRelativeMinutes(from: Date | null): string {
   return `${day} d ago`;
 }
 
-const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-
-export function dateGroupKey(date: Date, timezone: string): string {
+function dateGroupKey(date: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(date);
-}
-
-export function dateGroupParts(
-  date: Date,
-  timezone: string,
-): { weekday: string; day: string; month: string } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-  }).formatToParts(date);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return {
-    weekday: get("weekday"),
-    day: get("day").padStart(2, "0"),
-    month: get("month").toUpperCase().slice(0, 3),
-  };
 }
