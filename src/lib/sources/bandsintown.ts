@@ -1,4 +1,4 @@
-import { countryToTimezone } from "@/lib/geo";
+import { countryToTimezone, localDateTimeInTzToUtc } from "@/lib/geo";
 import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
 
 const BASE = "https://rest.bandsintown.com";
@@ -22,38 +22,6 @@ type BITEvent = {
   };
   offers?: { url?: string; type?: string }[];
 };
-
-function tzOffsetMinutes(instant: Date, tz: string): number {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-  const parts = dtf.formatToParts(instant);
-  const get = (type: string) =>
-    parseInt(parts.find((p) => p.type === type)?.value ?? "0", 10);
-  const asUtc = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour") === 24 ? 0 : get("hour"),
-    get("minute"),
-    get("second"),
-  );
-  return (asUtc - instant.getTime()) / 60000;
-}
-
-function localDateTimeInTzToUtc(localStr: string, tz: string): Date {
-  const naive = new Date(localStr + "Z");
-  if (Number.isNaN(naive.getTime())) return naive;
-  const offset = tzOffsetMinutes(naive, tz);
-  return new Date(naive.getTime() - offset * 60000);
-}
 
 export function parseBandsintownResponse(json: unknown, artistName: string): ConcertHit[] {
   if (!Array.isArray(json)) return [];

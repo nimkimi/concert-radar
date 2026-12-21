@@ -5,6 +5,9 @@ export function formatDistanceKm(km: number | null): string | null {
   return `${Math.round(km)} km away`;
 }
 
+/** Venue-local time stored for a show whose start time is not announced. */
+export const TIME_TBA = "23:59";
+
 export function formatEventTime(date: Date, timezone: string): string {
   const time = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone,
@@ -12,6 +15,7 @@ export function formatEventTime(date: Date, timezone: string): string {
     minute: "2-digit",
     hour12: false,
   }).format(date);
+  if (time === TIME_TBA) return "Time TBA";
   const tzAbbr = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone,
     timeZoneName: "short",
@@ -31,8 +35,10 @@ export function formatLongEventDate(date: Date, timezone: string): string {
   }).format(date);
 }
 
-export function daysUntil(date: Date, now: Date = new Date()): number {
-  return Math.round((date.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+/** Calendar days until the show, by the venue's calendar. 0 is today. */
+export function daysUntil(date: Date, timezone: string, now: Date = new Date()): number {
+  const day = (d: Date) => Date.parse(dateGroupKey(d, timezone));
+  return (day(date) - day(now)) / (24 * 60 * 60 * 1000);
 }
 
 export function formatRelativeMinutes(from: Date | null): string {

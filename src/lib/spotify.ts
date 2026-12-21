@@ -76,7 +76,7 @@ export interface SpotifyClient {
 
 type FetchJson = (path: string) => Promise<unknown>;
 
-function makeClient(fetchJson: FetchJson): SpotifyClient {
+export function makeClient(fetchJson: FetchJson): SpotifyClient {
   return {
     async getTopArtists() {
       return parseTopArtists(
@@ -84,7 +84,15 @@ function makeClient(fetchJson: FetchJson): SpotifyClient {
       );
     },
     async getFollowedArtists() {
-      return parseFollowedArtists(await fetchJson("/me/following?type=artist&limit=50"));
+      const path = "/me/following?type=artist&limit=50";
+      const all: ArtistRecord[] = [];
+      let after: string | null | undefined;
+      do {
+        const json = await fetchJson(after ? `${path}&after=${after}` : path);
+        all.push(...parseFollowedArtists(json));
+        after = (json as { artists?: { cursors?: { after?: string | null } } }).artists?.cursors?.after;
+      } while (after);
+      return all;
     },
     async getSavedAlbumArtists() {
       return parseSavedAlbumArtists(await fetchJson("/me/albums?limit=50"));
@@ -197,6 +205,9 @@ export type SyncArtistsResult = {
   fallbackTriggered: boolean;
 };
 
+// Followed artists can run into the thousands; do not write them all at once.
+const UPSERT_BATCH = 50;
+
 export async function syncArtistsForUser(
   prisma: PrismaClient,
   userId: string,
@@ -224,27 +235,17 @@ export async function syncArtistsForUser(
   }
 
   const all = [...dedup.values()];
-  await Promise.all(
-    all.map((a) =>
-      prisma.trackedArtist.upsert({
-        where: {
-          userId_spotifyArtistId: { userId, spotifyArtistId: a.spotifyArtistId },
-        },
-        create: {
-          userId,
-          spotifyArtistId: a.spotifyArtistId,
-          name: a.name,
-          imageUrl: a.imageUrl,
-          genres: a.genres,
-        },
-        update: {
-          name: a.name,
-          imageUrl: a.imageUrl,
-          genres: a.genres,
-        },
-      }),
-    ),
-  );
+  for (let i = 0; i < all.length; i += UPSERT_BATCH) {
+    await Promise.all(
+      all.slice(i, i + UPSERT_BATCH).map(({ spotifyArtistId, ...details }) =>
+        prisma.trackedArtist.upsert({
+          where: { userId_spotifyArtistId: { userId, spotifyArtistId } },
+          create: { userId, spotifyArtistId, ...details },
+          update: details,
+        }),
+      ),
+    );
+  }
 
   await prisma.user.update({
     where: { id: userId },

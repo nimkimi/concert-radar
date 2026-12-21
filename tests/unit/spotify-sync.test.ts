@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { syncArtistsForUser, type ArtistRecord, type SpotifyClient } from "@/lib/spotify";
+import { makeClient as makeSpotifyClient, syncArtistsForUser, type ArtistRecord, type SpotifyClient } from "@/lib/spotify";
 
 function makeClient(parts: {
   top?: ArtistRecord[];
@@ -124,5 +124,24 @@ describe("syncArtistsForUser", () => {
     expect(rad?.create.imageUrl).toBe("https://example.com/r.jpg");
     expect(rad?.create.genres).toBe("alternative rock,art rock");
     expect(rad?.update.name).toBe("Radiohead");
+  });
+});
+
+describe("getFollowedArtists", () => {
+  it("follows the cursor until there are no more pages", async () => {
+    const paths: string[] = [];
+    const client = makeSpotifyClient(async (path) => {
+      paths.push(path);
+      const second = path.includes("after=a1");
+      return {
+        artists: {
+          items: [second ? { id: "a2", name: "Two" } : { id: "a1", name: "One" }],
+          cursors: { after: second ? null : "a1" },
+        },
+      };
+    });
+
+    expect((await client.getFollowedArtists()).map((a) => a.name)).toEqual(["One", "Two"]);
+    expect(paths).toHaveLength(2);
   });
 });

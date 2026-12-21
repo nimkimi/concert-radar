@@ -93,29 +93,11 @@ export async function runSyncForUser(
         concertsFound += hits.length;
 
         for (const hit of hits) {
+          const { externalId, source, artistName, ...changing } = hit;
           const upserted = await prisma.concert.upsert({
-            where: { externalId_source: { externalId: hit.externalId, source: hit.source } },
-            create: {
-              externalId: hit.externalId,
-              source: hit.source,
-              artistName: hit.artistName || artist.name,
-              venueName: hit.venueName,
-              venueCity: hit.venueCity,
-              venueCountry: hit.venueCountry,
-              venueTimezone: hit.venueTimezone,
-              latitude: hit.latitude ?? null,
-              longitude: hit.longitude ?? null,
-              eventDate: hit.eventDate,
-              ticketUrl: hit.ticketUrl ?? null,
-              status: hit.status,
-            },
-            update: {
-              eventDate: hit.eventDate,
-              ticketUrl: hit.ticketUrl ?? null,
-              status: hit.status,
-              venueName: hit.venueName,
-              venueCity: hit.venueCity,
-            },
+            where: { externalId_source: { externalId, source } },
+            create: { externalId, source, artistName: artistName || artist.name, ...changing },
+            update: changing,
           });
           // upsert doesn't tell us "was it new" — detect via createdAt.
           if (clock() - upserted.createdAt.getTime() < 60_000) {
