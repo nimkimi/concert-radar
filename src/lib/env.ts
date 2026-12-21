@@ -18,3 +18,18 @@ export function env(name: keyof typeof SCHEMA): string {
   if (!result.success) throw new Error(`${name} ${result.error.issues[0].message}`);
   return result.data;
 }
+
+/** Public address of the site, without a trailing slash. For links in emails. */
+export function siteUrl(): string {
+  const vercelDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url =
+    process.env.AUTH_URL || process.env.NEXTAUTH_URL || (vercelDomain && `https://${vercelDomain}`);
+  if (!url) throw new Error("AUTH_URL is not configured");
+  return url.replace(/\/+$/, "");
+}
+
+export function authSecret(): string {
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is not configured");
+  return secret;
+}

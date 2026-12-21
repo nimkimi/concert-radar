@@ -19,6 +19,8 @@ export default defineConfig({
       SPOTIFY_CLIENT_ID: "test-client",
       SPOTIFY_CLIENT_SECRET: "test-secret",
       CRON_SECRET: "test-cron-secret",
+      AUTH_URL: "https://radar.example",
+      AUTH_SECRET: "test-auth-secret",
     },
   },
 });
