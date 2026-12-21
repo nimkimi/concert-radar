@@ -1,11 +1,13 @@
 import type { Concert, PrismaClient, Source, TrackedArtist, User } from "@prisma/client";
 import { activeAdapters as defaultActiveAdapters } from "./sources/registry";
-import type { ConcertHit, SourceAdapter } from "./sources/types";
+import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./sources/types";
 import { groupForDashboard, type DashboardConcert } from "./dedup";
 import { normalizeArtistName } from "./normalize";
 import { haversineKm } from "./geo";
 
 const FETCH_DELAY_MS = 100;
+const RETRY_DELAYS_MS = [1000, 2000];
+const MAX_FAILURES_IN_A_ROW = 3;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const COUNTRY_WIDE_RADIUS = 9999;
 
@@ -24,6 +26,24 @@ export type RunSyncResult = {
   newConcerts: Concert[];
   perSource: Record<Source, { ok: boolean; concertsFound: number; error?: string }>;
 };
+
+async function fetchWithRetry(
+  adapter: SourceAdapter,
+  artist: TrackedArtist,
+  sleep: (ms: number) => Promise<void>,
+): Promise<ConcertHit[]> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await adapter.fetchForArtist({
+        artistName: artist.name,
+        spotifyArtistId: artist.spotifyArtistId,
+      });
+    } catch (err) {
+      if (err instanceof SourceUnavailableError || attempt === RETRY_DELAYS_MS.length) throw err;
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
 
 export async function runSyncForUser(
   prisma: PrismaClient,
@@ -46,6 +66,8 @@ export async function runSyncForUser(
     const start = clock();
     let concertsFound = 0;
     let error: string | undefined;
+    let failed = 0;
+    let failedInARow = 0;
 
     try {
       for (const artist of artists) {
@@ -53,16 +75,18 @@ export async function runSyncForUser(
         const last = fetchCache.get(cacheKey) ?? 0;
         if (clock() - last < CACHE_TTL_MS) continue;
 
-        let hits: ConcertHit[] = [];
+        let hits: ConcertHit[];
         try {
-          hits = await adapter.fetchForArtist({
-            artistName: artist.name,
-            spotifyArtistId: artist.spotifyArtistId,
-          });
+          hits = await fetchWithRetry(adapter, artist, sleep);
+          failedInARow = 0;
         } catch (err) {
-          // Per-artist failure shouldn't abort the whole source — log and
-          // skip. The SyncLog FAIL row is reserved for source-wide problems.
+          if (err instanceof SourceUnavailableError) throw err;
           console.warn(`[sync] ${adapter.source} failed for ${artist.name}:`, err);
+          failed += 1;
+          failedInARow += 1;
+          const message = err instanceof Error ? err.message : String(err);
+          error = `${failed} of ${artists.length} artists failed, last: ${message}`;
+          if (failedInARow === MAX_FAILURES_IN_A_ROW) break;
           continue;
         }
         fetchCache.set(cacheKey, clock());
@@ -100,11 +124,10 @@ export async function runSyncForUser(
         }
         await sleep(FETCH_DELAY_MS);
       }
-      perSource[adapter.source] = { ok: true, concertsFound };
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
-      perSource[adapter.source] = { ok: false, concertsFound, error };
     }
+    perSource[adapter.source] = { ok: !error, concertsFound, error };
 
     await prisma.syncLog.create({
       data: {
