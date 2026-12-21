@@ -1,5 +1,5 @@
 import { countryToTimezone } from "@/lib/geo";
-import type { ConcertHit, SourceAdapter } from "./types";
+import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
 
 const BASE = "https://rest.bandsintown.com";
 
@@ -98,19 +98,17 @@ async function fetchForArtist({
   spotifyArtistId: string;
 }): Promise<ConcertHit[]> {
   const appId = process.env.BANDSINTOWN_APP_ID;
-  if (!appId) return [];
+  if (!appId) throw new SourceUnavailableError("BANDSINTOWN_APP_ID is not configured");
   const url =
     `${BASE}/artists/${encodeURIComponent(artistName)}/events?` +
     `app_id=${encodeURIComponent(appId)}`;
   const res = await fetch(url);
-  if (!res.ok) {
-    // 404: unknown artist. 403: Bandsintown gates their public REST API and
-    // rejects unregistered app_ids — universal across all artists, so we
-    // treat it as "source unavailable" rather than per-artist failure to
-    // avoid spamming logs.
-    if (res.status === 404 || res.status === 403) return [];
-    throw new Error(`Bandsintown ${res.status}`);
+  if (res.status === 404) return []; // unknown artist
+  // Bandsintown answers 403 to every request from an unregistered app_id.
+  if (res.status === 401 || res.status === 403) {
+    throw new SourceUnavailableError(`Bandsintown ${res.status}`);
   }
+  if (!res.ok) throw new Error(`Bandsintown ${res.status}`);
   return parseBandsintownResponse(await res.json(), artistName);
 }
 

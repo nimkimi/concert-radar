@@ -1,6 +1,6 @@
 import type { ConcertStatus } from "@prisma/client";
 import { countryToTimezone } from "@/lib/geo";
-import type { ConcertHit, SourceAdapter } from "./types";
+import { SourceUnavailableError, type ConcertHit, type SourceAdapter } from "./types";
 
 const SUPPORTED = new Set(["NO", "SE", "DK"]);
 const BASE = "https://app.ticketmaster.com/discovery/v2/events.json";
@@ -83,12 +83,15 @@ async function fetchForArtist({
   spotifyArtistId: string;
 }): Promise<ConcertHit[]> {
   const key = process.env.TICKETMASTER_API_KEY;
-  if (!key) return [];
+  if (!key) throw new SourceUnavailableError("TICKETMASTER_API_KEY is not configured");
   const url =
     `${BASE}?apikey=${encodeURIComponent(key)}` +
     `&keyword=${encodeURIComponent(artistName)}` +
     `&countryCode=NO,SE,DK&size=50&sort=date,asc`;
   const res = await fetch(url);
+  if (res.status === 401 || res.status === 403) {
+    throw new SourceUnavailableError(`Ticketmaster ${res.status}`);
+  }
   if (!res.ok) throw new Error(`Ticketmaster ${res.status}`);
   return parseTicketmasterResponse(await res.json());
 }

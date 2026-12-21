@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { PrismaClient, Concert, TrackedArtist, User } from "@prisma/client";
 import { runSyncForUser, getDedupedConcertsForUser, _clearFetchCache } from "@/lib/sync";
-import type { SourceAdapter, ConcertHit } from "@/lib/sources/types";
+import { SourceUnavailableError, type SourceAdapter, type ConcertHit } from "@/lib/sources/types";
 
 function mkHit(p: Partial<ConcertHit> & Pick<ConcertHit, "externalId" | "source" | "eventDate">): ConcertHit {
   return {
@@ -123,38 +123,95 @@ describe("runSyncForUser", () => {
     expect(syncLogs[0].status).toBe("OK");
   });
 
-  it("writes SyncLog{FAIL} when an adapter throws and continues with other sources", async () => {
-    const { prisma, syncLogs } = makeOrchestratorMockPrisma({
-      tracked: [{ spotifyArtistId: "a1", name: "Artist", isExcluded: false }],
-    });
+  const artists = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ spotifyArtistId: `a${i}`, name: `Artist ${i}`, isExcluded: false }));
+  const hit = (id: string) =>
+    mkHit({ externalId: id, source: "TICKETMASTER", eventDate: new Date("2026-06-15T18:00:00Z") });
 
+  it("logs FAIL for a source that is down, and still runs the other sources", async () => {
+    const { prisma, syncLogs } = makeOrchestratorMockPrisma({ tracked: artists(1) });
     const broken: SourceAdapter = {
-      source: "SONGKICK",
+      source: "BANDSINTOWN",
       fetchForArtist: vi.fn(async () => {
         throw new Error("upstream 500");
       }),
     };
-    const good: SourceAdapter = {
+    const good: SourceAdapter = { source: "TICKETMASTER", fetchForArtist: vi.fn(async () => [hit("tm-1")]) };
+
+    const result = await runSyncForUser(prisma, "u1", { adapters: [broken, good], sleep: async () => {} });
+
+    expect(result.perSource.BANDSINTOWN.ok).toBe(false);
+    expect(result.perSource.TICKETMASTER).toMatchObject({ ok: true, concertsFound: 1 });
+    expect(syncLogs.map((l) => [l.source, l.status])).toEqual([
+      ["BANDSINTOWN", "FAIL"],
+      ["TICKETMASTER", "OK"],
+    ]);
+    expect(syncLogs[0].errorMessage).toContain("upstream 500");
+  });
+
+  it("keeps the concerts it found when some artists fail, and says how many failed", async () => {
+    const { prisma, syncLogs, upserts } = makeOrchestratorMockPrisma({ tracked: artists(3) });
+    const flaky: SourceAdapter = {
       source: "TICKETMASTER",
-      fetchForArtist: vi.fn(async () => [
-        mkHit({
-          externalId: "tm-1",
-          source: "TICKETMASTER",
-          eventDate: new Date("2026-06-15T18:00:00Z"),
-        }),
-      ]),
+      fetchForArtist: vi.fn(async ({ spotifyArtistId }) => {
+        if (spotifyArtistId === "a1") throw new Error("timeout");
+        return [hit(spotifyArtistId)];
+      }),
     };
 
-    const result = await runSyncForUser(prisma, "u1", {
-      adapters: [broken, good],
-      sleep: async () => {},
+    await runSyncForUser(prisma, "u1", { adapters: [flaky], sleep: async () => {} });
+
+    expect(upserts).toHaveLength(2);
+    expect(syncLogs[0]).toMatchObject({ status: "FAIL", concertsFound: 2 });
+    expect(syncLogs[0].errorMessage).toMatch(/1 of 3/);
+  });
+
+  it("retries a failed fetch with a growing delay", async () => {
+    const { prisma, syncLogs } = makeOrchestratorMockPrisma({ tracked: artists(1) });
+    const sleeps: number[] = [];
+    const fetchForArtist = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("503"))
+      .mockRejectedValueOnce(new Error("503"))
+      .mockResolvedValueOnce([hit("tm-1")]);
+
+    await runSyncForUser(prisma, "u1", {
+      adapters: [{ source: "TICKETMASTER", fetchForArtist }],
+      sleep: async (ms) => void sleeps.push(ms),
     });
 
-    // Per-artist failures are warnings, not source-wide FAIL — so we still
-    // log OK with 0 found for the broken adapter. This is documented in
-    // src/lib/sync.ts. The result should still include the good source's hit.
-    expect(result.perSource.TICKETMASTER.concertsFound).toBe(1);
-    expect(syncLogs.map((l) => l.source).sort()).toEqual(["SONGKICK", "TICKETMASTER"]);
+    expect(sleeps.slice(0, 2)).toEqual([1000, 2000]);
+    expect(syncLogs[0]).toMatchObject({ status: "OK", concertsFound: 1 });
+  });
+
+  it("gives up on a source after three artists in a row fail", async () => {
+    const { prisma, syncLogs } = makeOrchestratorMockPrisma({ tracked: artists(10) });
+    const down: SourceAdapter = {
+      source: "TICKETMASTER",
+      fetchForArtist: vi.fn(async () => {
+        throw new Error("503");
+      }),
+    };
+
+    await runSyncForUser(prisma, "u1", { adapters: [down], sleep: async () => {} });
+
+    expect(down.fetchForArtist).toHaveBeenCalledTimes(9); // 3 artists, 3 tries each
+    expect(syncLogs[0].status).toBe("FAIL");
+  });
+
+  it("stops at once, without retrying, when a source refuses us", async () => {
+    const { prisma, syncLogs } = makeOrchestratorMockPrisma({ tracked: artists(5) });
+    const refused: SourceAdapter = {
+      source: "TICKETMASTER",
+      fetchForArtist: vi.fn(async () => {
+        throw new SourceUnavailableError("Ticketmaster 401");
+      }),
+    };
+
+    await runSyncForUser(prisma, "u1", { adapters: [refused], sleep: async () => {} });
+
+    expect(refused.fetchForArtist).toHaveBeenCalledTimes(1);
+    expect(syncLogs[0]).toMatchObject({ status: "FAIL", errorMessage: "Ticketmaster 401" });
   });
 
   it("respects the 6h cache — re-running immediately doesn't call adapter again", async () => {

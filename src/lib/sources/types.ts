@@ -22,3 +22,6 @@ export interface SourceAdapter {
     spotifyArtistId: string;
   }): Promise<ConcertHit[]>;
 }
+
+/** The source refuses every request (no key, or a rejected one), so trying more artists is pointless. */
+export class SourceUnavailableError extends Error {}
