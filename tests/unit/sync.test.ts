@@ -335,16 +335,27 @@ describe("getDedupedConcertsForUser", () => {
     expect(out.map((g) => g.representative.id).sort()).toEqual(["oslo", "sthlm"]);
   });
 
-  it("excludes cancelled concerts", async () => {
-    // Verified indirectly — prisma.findMany is called with status: { not: 'CANCELLED' }.
+  const radiohead = (id: string, source: Concert["source"], status: Concert["status"]) =>
+    mkConcert({ id, source, status, artistName: "Radiohead", venueCity: "Bergen", eventDate: FUTURE });
+
+  it("excludes a show the leading source has cancelled, even if another source still lists it", async () => {
     const prisma = makeQueryMockPrisma({
       user: {},
       tracked: [{ name: "Radiohead", isExcluded: false }],
-      concerts: [],
+      concerts: [radiohead("tm", "TICKETMASTER", "CANCELLED"), radiohead("bit", "BANDSINTOWN", "UPCOMING")],
     });
-    await getDedupedConcertsForUser(prisma, "u1");
-    const concertFindMany = prisma.concert.findMany as any;
-    expect(concertFindMany.mock.calls[0][0].where.status).toEqual({ not: "CANCELLED" });
+    expect(await getDedupedConcertsForUser(prisma, "u1")).toEqual([]);
+  });
+
+  it("keeps a show when only one of the leading source's listings is cancelled", async () => {
+    const prisma = makeQueryMockPrisma({
+      user: {},
+      tracked: [{ name: "Radiohead", isExcluded: false }],
+      concerts: [radiohead("presale", "TICKETMASTER", "CANCELLED"), radiohead("sale", "TICKETMASTER", "UPCOMING")],
+    });
+    const [show] = await getDedupedConcertsForUser(prisma, "u1");
+    expect(show.representative.id).toBe("sale");
+    expect(show.concertIds).toEqual(["presale", "sale"]);
   });
 
   it("returns [] when no tracked artists", async () => {

@@ -4,6 +4,8 @@ import { pickPrioritySource } from "./sources/priority";
 
 export type DashboardConcert = {
   key: string;
+  /** Every row merged into this show, the representative included. */
+  concertIds: string[];
   representative: Concert;
   sources: Source[];
   ticketUrl: string | null;
@@ -30,8 +32,15 @@ export function groupForDashboard(concerts: Concert[]): DashboardConcert[] {
     // row.
     const sources = [...new Set(rows.map((r) => r.source))];
     const winnerSource = pickPrioritySource(sources);
-    const rep = rows.find((r) => r.source === winnerSource) ?? rows[0];
-    groups.push({ key, representative: rep, sources, ticketUrl: rep.ticketUrl });
+    const winners = rows.filter((r) => r.source === winnerSource);
+    const rep = winners.find((r) => r.status !== "CANCELLED") ?? winners[0];
+    groups.push({
+      key,
+      concertIds: rows.map((r) => r.id),
+      representative: rep,
+      sources,
+      ticketUrl: rep.ticketUrl,
+    });
   }
   groups.sort((a, b) => a.representative.eventDate.getTime() - b.representative.eventDate.getTime());
   return groups;
