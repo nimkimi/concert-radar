@@ -1,8 +1,9 @@
 import type { Concert, PrismaClient, User } from "@prisma/client";
 import { Resend } from "resend";
 import type { DashboardConcert } from "./dedup";
-import { env } from "./env";
+import { env, siteUrl } from "./env";
 import { formatEventTime, formatLongEventDate } from "./format";
+import { unsubscribeHeaders, unsubscribePageUrl } from "./unsubscribe";
 
 export type ComposedEmail = {
   subject: string;
@@ -164,9 +165,9 @@ export function buildInstantEmail(user: User, concert: Concert): ComposedEmail {
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
       <td class="cr-text-dim" style="font-size:11px;line-height:1.6;color:#8a8a8a;">
         Hi ${greeting(user)} — you picked instant alerts. Switch to a daily digest if these get too noisy.<br>
-        <a href="#" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Manage preferences</a>
+        <a href="${siteUrl()}/dashboard/settings" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Manage preferences</a>
         &nbsp;·&nbsp;
-        <a href="#" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Unsubscribe</a>
+        <a href="${unsubscribePageUrl(user.id)}" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Unsubscribe</a>
       </td>
     </tr></table>
   </td></tr>
@@ -179,6 +180,7 @@ export function buildInstantEmail(user: User, concert: Concert): ComposedEmail {
     concertLineText(concert),
     "",
     "— Concert Radar",
+    `Unsubscribe: ${unsubscribePageUrl(user.id)}`,
   ].join("\n");
 
   return { subject, html, text };
@@ -218,9 +220,9 @@ export function buildDigestEmail(user: User, concerts: Concert[]): ComposedEmail
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
       <td class="cr-text-dim" style="font-size:11px;line-height:1.6;color:#8a8a8a;">
         You're getting this digest because you connected Spotify to Concert Radar.<br>
-        <a href="#" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Change frequency</a>
+        <a href="${siteUrl()}/dashboard/settings" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Change frequency</a>
         &nbsp;·&nbsp;
-        <a href="#" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Unsubscribe</a>
+        <a href="${unsubscribePageUrl(user.id)}" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Unsubscribe</a>
       </td>
     </tr></table>
   </td></tr>
@@ -232,6 +234,7 @@ export function buildDigestEmail(user: User, concerts: Concert[]): ComposedEmail
     "",
     ...concerts.map((c) => concertLineText(c) + "\n"),
     "— Concert Radar",
+    `Unsubscribe: ${unsubscribePageUrl(user.id)}`,
   ].join("\n");
 
   return { subject, html, text };
@@ -274,6 +277,7 @@ async function sendAndLog(
     subject: composed.subject,
     html: composed.html,
     text: composed.text,
+    headers: unsubscribeHeaders(user.id),
   });
   if (error) throw new Error(`Resend ${error.name}: ${error.message}`);
 

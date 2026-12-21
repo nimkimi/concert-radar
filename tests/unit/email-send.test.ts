@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { Concert, PrismaClient, User } from "@prisma/client";
 import type { Resend } from "resend";
 import { filterUnsent, sendDigest, sendInstantAlerts } from "@/lib/email";
+import { unsubscribeToken } from "@/lib/unsubscribe";
 
 const USER = {
   id: "u1",
@@ -55,6 +56,24 @@ describe("sendDigest", () => {
     expect(await sendDigest(f.prisma, USER, [show("a"), show("b")], f.opts)).toBe(true);
     expect(f.events).toEqual(["send", "log"]);
     expect(f.logged).toEqual(["a", "a-other-source", "b", "b-other-source"]);
+  });
+
+  it("carries a working unsubscribe link in the body, the text and the mail headers", async () => {
+    const f = fakes();
+    await sendDigest(f.prisma, USER, [show("a")], f.opts);
+    const mail = (f.send.mock.calls as unknown[][])[0][0] as {
+      html: string;
+      text: string;
+      headers: Record<string, string>;
+    };
+    const page = `https://radar.example/unsubscribe?token=${unsubscribeToken("u1")}`;
+    expect(mail.html).toContain(page);
+    expect(mail.html).not.toContain('href="#"');
+    expect(mail.text).toContain(page);
+    expect(mail.headers).toEqual({
+      "List-Unsubscribe": `<https://radar.example/api/unsubscribe?token=${unsubscribeToken("u1")}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
   });
 
   it("throws and logs nothing when the provider returns an error", async () => {
