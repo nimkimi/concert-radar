@@ -238,14 +238,14 @@ export function SettingsForm({ initial }: { initial: SettingsInitial }) {
                 {
                   v: "DAILY_DIGEST",
                   title: "Daily digest",
-                  desc: "One email per day at 07:00 — only when there's new shows.",
-                  meta: "07:00 CEST",
+                  desc: "New shows together in one email. No new shows, no email.",
+                  meta: "Mornings",
                 },
                 {
                   v: "INSTANT",
-                  title: "Instant alerts",
-                  desc: "The moment a new show drops, you get an email.",
-                  meta: "Real-time",
+                  title: "One email per show",
+                  desc: "A separate email for each new show, from the same daily check.",
+                  meta: "Mornings",
                 },
               ] as const
             ).map((o) => {
@@ -354,9 +354,6 @@ export function SettingsForm({ initial }: { initial: SettingsInitial }) {
             {selected ? "Something went wrong" : "Pick a city first"}
           </span>
         )}
-        <button type="button" className="cr-btn cr-btn--secondary">
-          Cancel
-        </button>
         <button
           type="button"
           onClick={save}

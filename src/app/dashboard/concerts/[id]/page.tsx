@@ -188,7 +188,7 @@ export default async function ConcertDetailPage({
 
             <div className="text-[13px] text-(--color-text-dim) pt-6 border-t border-(--color-border)">
               First seen <strong className="text-(--color-text-soft) font-medium">{formatRelativeMinutes(representative.createdAt)}</strong> via {SOURCE_LABEL[winnerSource]}.
-              We re-check daily — if it gets cancelled or rescheduled, we&apos;ll email you.
+              We check again every day. Check the ticket page before you travel.
             </div>
           </div>
         </section>
