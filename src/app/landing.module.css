@@ -1,0 +1,66 @@
+.page {
+  --plum: #2e0719;
+  --stage: #ff6a2b;
+  background: var(--stage);
+  color: var(--plum);
+  font-family: var(--font-schibsted), "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  overflow-x: clip;
+}
+.page :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.wrap { position: relative; z-index: 1; width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: clamp(1.1rem, 4vw, 3.5rem); }
+
+.hero { position: relative; display: flex; flex-direction: column; min-height: min(100svh, 62rem); overflow: hidden; }
+.brand { padding-block: 1.1rem; font-weight: 900; font-size: 1.25rem; letter-spacing: -0.02em; }
+.pitch { padding-bottom: 0.5rem; }
+.pitch h1 { font-size: clamp(3.1rem, 7.6vw, 8rem); font-weight: 900; line-height: 0.88; letter-spacing: -0.055em; }
+.pitch h1 span { display: block; }
+.pitch p { max-width: 35rem; margin-block: 1.2rem; text-wrap: pretty; }
+.pitch small { display: block; margin-top: 0.75rem; font-size: 1rem; }
+.scene { margin-top: auto; }
+.hero .scene { margin-bottom: -1px; }
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.75rem 1.75rem;
+  border-radius: 99px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.cta:hover { background: #6b1428; }
+.page .cta:focus-visible { outline-color: var(--plum); }
+
+.dark { background: var(--plum); color: #fff; padding-block: clamp(4rem, 9vw, 8rem); }
+.dark h2 { font-size: clamp(2.4rem, 6vw, 5.5rem); font-weight: 900; line-height: 0.95; letter-spacing: -0.045em; text-wrap: balance; }
+.lead { margin: 0.75rem 0 2.25rem; color: #f3b9a6; font-size: 1.25rem; }
+
+.steps { background: #ffd1bd; padding-block: clamp(4rem, 9vw, 8rem); }
+.steps h2, .faq h2 { font-size: clamp(2.4rem, 6vw, 5.5rem); font-weight: 900; line-height: 0.95; letter-spacing: -0.045em; max-width: 14ch; margin-bottom: 3rem; text-wrap: balance; }
+.steps ol { display: grid; gap: 2.5rem 4rem; }
+.steps h3 { margin-bottom: 0.4rem; font-size: clamp(1.6rem, 2.6vw, 2.25rem); font-weight: 900; line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+.steps p { max-width: 30rem; }
+@media (min-width: 48rem) { .steps ol { grid-template-columns: 1fr 1fr; } }
+
+.faq { background: #ffd1bd; padding-bottom: clamp(4rem, 9vw, 8rem); }
+.faq details { border-top: 3px solid var(--plum); }
+.faq details:last-child { border-bottom: 3px solid var(--plum); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 4rem; padding-block: 0.9rem; font-size: 1.375rem; font-weight: 800; line-height: 1.2; cursor: pointer; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary svg { flex: none; transition: transform 200ms; }
+.faq details[open] summary svg { transform: rotate(45deg); }
+.faq details p { max-width: 42rem; padding-bottom: 1.5rem; }
+
+.close { position: relative; overflow: hidden; padding-top: clamp(4rem, 9vw, 7rem); }
+.close h2 { max-width: 11ch; margin-bottom: 2rem; font-size: clamp(3.1rem, 8.2vw, 8rem); font-weight: 900; line-height: 0.88; letter-spacing: -0.055em; text-wrap: balance; }
+.close .scene { margin-top: 2rem; }
+.footer { background: var(--plum); color: #f3b9a6; }
+.footer > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2.5rem; padding-block: 2rem; font-size: 1rem; }
+.footer a { color: #fff; text-decoration: underline; text-underline-offset: 0.2em; }

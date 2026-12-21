@@ -1,0 +1,44 @@
+.choices { display: flex; flex-wrap: wrap; gap: 1.25rem 3rem; margin-bottom: 2rem; }
+.choices legend { margin-bottom: 0.25rem; color: #f3b9a6; }
+.choices fieldset { display: flex; flex-wrap: wrap; }
+.choices label {
+  min-height: 2.75rem;
+  margin-right: 1.5rem;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 2.75rem;
+  cursor: pointer;
+  border-bottom: 4px solid transparent;
+}
+.choices label:hover { border-color: #a32a22; }
+.choices label:has(:checked) { color: #ffd95e; border-color: #ffd95e; }
+.choices label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 4px; }
+.choices input { position: absolute; opacity: 0; }
+
+/* The square root keeps 2 km and 4 km apart without pushing 88 km off the page. */
+.field { position: relative; background: #43102a; --unit: calc(100% / 10.4); }
+.light {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(sqrt(var(--reach)) * var(--unit));
+  background: #7d1a2e;
+  transition: width 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.field li { position: relative; display: flex; flex-direction: column; gap: 0.35rem; padding-top: 1.4rem; color: #e0a99c; }
+.field li > span { padding-inline: 1rem; }
+/* As long as the way there. */
+.field li::after {
+  content: "";
+  width: calc(sqrt(var(--km)) * var(--unit));
+  height: 12px;
+  margin-top: 0.5rem;
+  background: #a35a5c;
+  transition: background-color 400ms;
+}
+.field li[data-near="true"] { color: #ffd1bd; }
+.field li[data-near="true"] .artist { color: #fff; }
+.field li[data-near="true"]::after { background: #ffd95e; }
+.artist { font-size: clamp(1.75rem, 5.2vw, 4.25rem); font-weight: 900; line-height: 1; letter-spacing: -0.035em; }
+.sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; margin-top: 1rem; color: #f3b9a6; }
+.sum strong { color: #fff; font-size: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { .light, .field li::after { transition: none; } }
