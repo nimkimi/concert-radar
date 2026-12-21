@@ -15,7 +15,6 @@ export type ConcertHeroProps = {
   distanceLabel: string | null;
   daysUntil: number;
   sources: Source[];
-  reason?: string;
   ticketUrl?: string | null;
 };
 
@@ -40,7 +39,6 @@ export function ConcertHero({
   distanceLabel,
   daysUntil,
   sources,
-  reason,
   ticketUrl,
 }: ConcertHeroProps) {
   const upNextLabel =
@@ -79,16 +77,10 @@ export function ConcertHero({
                 <span className="font-medium">{distanceLabel}</span>
               </>
             )}
-            {reason && (
-              <>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-(--color-text-dim)">Why</span>
-                <span className="font-medium">{reason}</span>
-              </>
-            )}
           </div>
           <div className="flex gap-1.5 mb-6">
             {sources.map((s) => (
-              <SourceBadge key={s} source={s} size="full" />
+              <SourceBadge key={s} source={s} />
             ))}
           </div>
         </div>
