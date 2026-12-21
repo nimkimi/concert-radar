@@ -58,7 +58,7 @@
     font-size: 1rem;
     line-height: 1.55;
   }
-  h1, h2, h3 { text-wrap: balance; }
+  h1, h2, h3 { text-wrap: balance; word-spacing: 0.1em; }
   p { text-wrap: pretty; }
   a { text-underline-offset: 0.2em; }
   button, summary { cursor: pointer; }
@@ -110,6 +110,10 @@
     /* From the top of the capitals to the baseline: letters stand on the rail. */
     text-box: trim-both cap alphabetic;
   }
+  /* The same cut by hand, for browsers without text-box. */
+  @supports not (text-box: trim-both cap alphabetic) {
+    .letters { margin-block: -0.14em -0.17em; }
+  }
   @container (max-width: 43.99rem) {
     .letters-second { display: block; margin-top: 0.05em; }
   }
@@ -132,7 +136,7 @@
   .show-date, .show-info { font-size: 0.9375rem; line-height: 1.4; padding-top: 0.5rem; }
   .show-date { color: var(--red-letter); font-weight: 800; }
   @container (max-width: 43.99rem) {
-    .show-date .letters { display: inline; font: inherit; text-transform: none; word-spacing: normal; text-box: none; }
+    .show-date .letters { display: inline; font: inherit; text-transform: none; word-spacing: normal; text-box: none; margin: 0; }
   }
   .show-info { color: var(--ink-soft); }
   .show-info strong { color: var(--ink); font-weight: 650; }
@@ -183,6 +187,9 @@
   .btn-sign:hover { background: var(--red-deep); border-color: var(--red-deep); }
   .btn-sign:focus-visible { outline-color: var(--sign-focus, var(--tile-ink)); }
   .board .btn-sign { --sign-focus: var(--ink); }
+  .board .btn:not(.btn-sign) { color: var(--ink); }
+  .btn-white { background: #fff; color: var(--red); }
+  .btn-white:hover { background: #ffe3e0; }
   .btn-big { min-height: 4rem; padding-inline: 1.75rem; font-size: 1.1875rem; }
 
   .field {

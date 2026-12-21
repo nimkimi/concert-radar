@@ -1,51 +1,65 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import type { TrackedArtist } from "@prisma/client";
+import Link from "next/link";
 import { useState } from "react";
+import { Letters } from "./Letters";
+import { LinkLoading } from "./LinkLoading";
 
-export function ArtistRow({ id, name, imageUrl, shows, isExcluded }: {
-  id: string;
-  name: string;
-  imageUrl: string | null;
-  /** Upcoming shows within the user's distance. */
-  shows: number;
-  isExcluded: boolean;
+/** Hiding an artist leaves the row where it is until the next visit, so it is easy to undo. */
+export function ArtistRow({ artist: { id, name, imageUrl, isExcluded }, shows }: {
+  artist: Pick<TrackedArtist, "id" | "name" | "imageUrl" | "isExcluded">;
+  /** Ids of upcoming shows within the user's distance. */
+  shows: string[];
 }) {
-  const router = useRouter();
+  const [hidden, setHidden] = useState(isExcluded);
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const playing = shows.length > 0;
 
   async function toggle() {
+    if (state === "saving") return;
     setState("saving");
     const res = await fetch("/api/artists/exclude", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ artistId: id, isExcluded: !isExcluded }),
+      body: JSON.stringify({ artistId: id, isExcluded: !hidden }),
     }).catch(() => null);
     setState(res?.ok ? "idle" : "failed");
-    if (res?.ok) router.refresh();
+    if (res?.ok) setHidden(!hidden);
   }
 
   return (
-    <li className="flex items-center gap-4 border-b-[3px] border-rail py-3">
+    <li className={`flex items-center gap-4 border-b-[3px] border-rail py-3 ${playing ? "pt-6" : ""}`}>
       {imageUrl ? (
-        <img src={imageUrl} alt="" loading="lazy" width={56} height={56} className={`size-14 shrink-0 rounded-sm object-cover ${isExcluded ? "grayscale" : ""}`} />
+        <img src={imageUrl} alt="" loading="lazy" width={56} height={56} className={`size-14 shrink-0 rounded-sm object-cover ${hidden ? "grayscale" : ""}`} />
       ) : (
         <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-sm bg-tile text-2xl font-black text-tile-ink">{name[0]}</span>
       )}
       <div className="min-w-0 grow">
-        <p className="text-lg leading-tight font-extrabold tracking-tight break-words">{name}</p>
-        <p role={state === "failed" ? "alert" : undefined} className={shows > 0 || state === "failed" ? "font-bold text-red-letter" : "text-ink-soft"}>
-          {state === "failed" ? "Not saved. Try again." : isExcluded ? "Hidden" : shows === 0 ? "No shows now" : shows === 1 ? "1 show" : `${shows} shows`}
-        </p>
+        {playing ? (
+          <p className={`text-[8cqw] @min-[44rem]:text-[4.7cqw] ${hidden ? "text-ink-soft" : "text-letter"}`}><Letters text={name} rail={[6.3, 13]} /></p>
+        ) : (
+          <p className="text-lg leading-tight font-extrabold tracking-tight [word-spacing:0.1em] break-words">{name}</p>
+        )}
+        {state === "failed" ? (
+          <p role="alert" className="font-bold text-red-letter">Not saved. Try again.</p>
+        ) : hidden ? (
+          <p className="text-ink-soft">Hidden</p>
+        ) : playing && (
+          <Link href={shows.length === 1 ? `/dashboard/concerts/${shows[0]}` : "/dashboard"} className="-mb-2 inline-flex min-h-11 items-center font-bold text-red-letter underline">
+            {shows.length === 1 ? "1 show" : `${shows.length} shows`}
+            <LinkLoading />
+          </Link>
+        )}
       </div>
       <button
         type="button"
         onClick={toggle}
-        disabled={state === "saving"}
-        aria-label={isExcluded ? `Bring back ${name}` : `Hide ${name}`}
-        className="min-h-11 shrink-0 rounded-sm px-3 font-bold underline hover:bg-(--hover) disabled:opacity-60"
+        aria-disabled={state === "saving"} // a disabled button would lose keyboard focus
+        aria-label={hidden ? `Bring back ${name}` : `Hide ${name}`}
+        className="min-h-11 shrink-0 rounded-sm px-3 font-bold underline hover:bg-(--hover) aria-disabled:opacity-60"
       >
-        {isExcluded ? "Bring back" : "Hide"}
+        {hidden ? "Bring back" : "Hide"}
       </button>
     </li>
   );

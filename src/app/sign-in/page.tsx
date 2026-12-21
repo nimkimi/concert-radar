@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Masthead } from "@/components/Masthead";
 import { Notice } from "@/components/Notice";
 import { SignInButton } from "@/components/SignInButton";
 
@@ -39,6 +40,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const { sign, title, body } = error ? (PROBLEMS[error] ?? REFUSED) : SIGN_IN;
 
   return (
+    <>
+    <Masthead />
     <main className="frame py-8">
       <Notice as="h1" sign={sign} title={title}>
         <p className="mb-6">{body}</p>
@@ -48,5 +51,6 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </div>
       </Notice>
     </main>
+    </>
   );
 }

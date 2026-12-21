@@ -58,9 +58,14 @@ function rail(text: string, size: number, color: "letter" | "red"): string {
   );
 }
 
+function when(c: Concert): string {
+  const date = formatLongEventDate(c.eventDate, c.venueTimezone);
+  if (c.status === "POSTPONED") return `Postponed. The date was ${date}`;
+  return `${date}, ${formatEventTime(c.eventDate, c.venueTimezone)}`;
+}
+
 function detailsHtml(c: Concert): string {
-  const when = `${formatLongEventDate(c.eventDate, c.venueTimezone)}, ${formatEventTime(c.eventDate, c.venueTimezone)}`;
-  return `<strong>${escapeHtml(c.venueName)}, ${escapeHtml(c.venueCity)}</strong><br>${escapeHtml(when)}`;
+  return `<strong>${escapeHtml(c.venueName)}, ${escapeHtml(c.venueCity)}</strong><br>${escapeHtml(when(c))}`;
 }
 
 function shell(board: string, footer: string, userId: string): string {
@@ -95,9 +100,7 @@ ${footer}<br>
 }
 
 function concertLineText(c: Concert): string {
-  const date = formatLongEventDate(c.eventDate, c.venueTimezone);
-  const time = formatEventTime(c.eventDate, c.venueTimezone);
-  return `${c.artistName}\n${c.venueName}, ${c.venueCity}\n${date}, ${time}${c.ticketUrl ? `\n${c.ticketUrl}` : ""}`;
+  return `${c.artistName}\n${c.venueName}, ${c.venueCity}\n${when(c)}${c.ticketUrl ? `\n${c.ticketUrl}` : ""}`;
 }
 
 export function buildInstantEmail(user: User, concert: Concert): ComposedEmail {
@@ -110,7 +113,7 @@ export function buildInstantEmail(user: User, concert: Concert): ComposedEmail {
     : "";
   const board = [
     rail(concert.artistName, 52, "letter"),
-    rail(formatShortDate(concert.eventDate, concert.venueTimezone), 40, "red"),
+    rail(concert.status === "POSTPONED" ? "Postponed" : formatShortDate(concert.eventDate, concert.venueTimezone), 40, "red"),
     row(detailsHtml(concert), "padding-top:16px;color:#141614;font-size:18px;", "cr-ink"),
     tickets,
     row("&nbsp;", "font-size:12px;"),

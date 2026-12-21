@@ -24,8 +24,8 @@ export function ExampleBoard() {
         <ul>
           {EXAMPLES[city].map((s, i) =>
             s.km <= km ? (
-              <li key={s.artist} className="put-up" style={{ "--i": i * 3 } as React.CSSProperties}>
-                <ShowRow date={`${Number(s.day)} ${s.month}`} artist={s.artist} venue={s.venue} details={`${s.km} km from ${city}`} />
+              <li key={i}>
+                <ShowRow key={s.artist} putUp={i * 4} date={`${Number(s.day)} ${s.month}`} artist={s.artist} venue={s.venue} details={`${s.km} km from ${city}`} />
               </li>
             ) : (
               <li key={i} aria-hidden>

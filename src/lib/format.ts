@@ -1,3 +1,5 @@
+import type { Concert } from "@prisma/client";
+
 export function formatDistanceKm(km: number | null): string | null {
   if (km == null) return null;
   if (km < 1) return "Less than 1 km away";
@@ -46,6 +48,11 @@ export function formatCountdown(date: Date, timezone: string, now?: Date): strin
   const days = daysUntil(date, timezone, now);
   if (days <= 0) return "Today";
   return days === 1 ? "Tomorrow" : `In ${days} days`;
+}
+
+/** The red words on a show's sign. */
+export function formatSign({ status, eventDate, venueTimezone }: Pick<Concert, "status" | "eventDate" | "venueTimezone">): string {
+  return { UPCOMING: formatCountdown(eventDate, venueTimezone), POSTPONED: "Postponed", CANCELLED: "Cancelled" }[status];
 }
 
 /** "14 Feb" */

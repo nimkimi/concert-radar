@@ -9,11 +9,11 @@ import { SyncButton } from "@/components/SyncButton";
 import { auth } from "@/lib/auth/nextauth";
 import { prisma } from "@/lib/db";
 import {
-  formatCountdown,
   formatDistanceKm,
   formatEventTime,
   formatRelativeMinutes,
   formatShortDate,
+  formatSign,
   formatWeekday,
 } from "@/lib/format";
 import { getDedupedConcertsForUser } from "@/lib/sync";
@@ -64,7 +64,11 @@ export default async function DashboardPage() {
       {!user.cityName && (
         <div className="mb-8">
           <Notice sign="Where to?" title="Pick your city">
-            <p className="mb-5">Until you do, we show and email concerts from all of Norway, Sweden and Denmark.</p>
+            <p className="mb-5">
+              {firstCheck && "We're looking for your shows now, which can take a few minutes. "}
+              Until you pick a city, we show and email concerts from all of Norway, Sweden and Denmark.
+            </p>
+            {firstCheck && <RefreshUntilReady />}
             <Link href="/dashboard/settings" className="btn btn-sign">Pick a city</Link>
           </Notice>
         </div>
@@ -72,7 +76,7 @@ export default async function DashboardPage() {
 
       {next ? (
         <>
-          <NextShow show={next} />
+          <NextShow key={next.key} show={next} main={!!user.cityName} />
           {groupByHorizon(later, (s) => s.representative.eventDate).map(({ horizon, title, items }) => (
             <section key={horizon} className="mt-10">
               <h2 className="mb-3 text-2xl font-extrabold tracking-tight">{title}</h2>
@@ -82,7 +86,7 @@ export default async function DashboardPage() {
             </section>
           ))}
         </>
-      ) : firstCheck ? (
+      ) : firstCheck ? user.cityName && (
         <Notice sign="One moment" title="We're looking for your shows">
           <p>This is the first check, so it can take a few minutes. The page updates by itself.</p>
           <RefreshUntilReady />
@@ -101,7 +105,7 @@ function details({ representative: c, distanceKm }: Show): string {
   const weekday = formatWeekday(c.eventDate, c.venueTimezone);
   const time = formatEventTime(c.eventDate, c.venueTimezone);
   return [
-    c.status === "POSTPONED" ? "Postponed" : time === "Time TBA" ? `${weekday}, time TBA` : `${weekday} ${time}`,
+    c.status === "POSTPONED" ? null : time === "Time TBA" ? `${weekday}, time TBA` : `${weekday} ${time}`,
     formatDistanceKm(distanceKm),
   ].filter(Boolean).join(" · ");
 }
@@ -115,31 +119,33 @@ function UpcomingShow({ show }: { show: Show }) {
       artist={c.artistName}
       venue={`${c.venueName}, ${c.venueCity}`}
       details={details(show)}
+      postponed={c.status === "POSTPONED"}
     />
   );
 }
 
-function NextShow({ show }: { show: Show }) {
+/** `main`: buying tickets is the main action on the page. */
+function NextShow({ show, main }: { show: Show; main: boolean }) {
   const c = show.representative;
   return (
     <section className="board" aria-label="Next show">
       <div className="text-[20cqw] @min-[44rem]:text-[12cqw]">
         <h2 className="rail px-[clamp(0.75rem,2.5cqw,1.75rem)] pt-[0.32em] text-letter">
-          <Letters text={c.artistName} rail={[4.6, 7.9]} />
+          <Letters text={c.artistName} rail={[4.6, 7.9]} putUp={0} />
         </h2>
       </div>
       <div className="flex flex-col gap-5 px-[clamp(0.75rem,2.5cqw,1.75rem)] py-5 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-10">
         <p className="text-[2rem] text-red-letter @min-[44rem]:text-[2.75rem]">
-          <Letters text={formatCountdown(c.eventDate, c.venueTimezone)} rail={[9, 9]} />
+          <Letters text={formatSign(c)} rail={[9, 9]} />
         </p>
         <p className="grow text-lg leading-snug text-ink-soft">
           <strong className="text-ink">{c.venueName}, {c.venueCity}</strong><br />
-          {formatShortDate(c.eventDate, c.venueTimezone)} · {details(show)}
+          {c.status === "POSTPONED" && "The date was "}{[formatShortDate(c.eventDate, c.venueTimezone), details(show)].filter(Boolean).join(" · ")}
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href={`/dashboard/concerts/${c.id}`} className="btn max-sm:grow">Details</Link>
           {show.ticketUrl && (
-            <a href={show.ticketUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sign max-sm:grow">Get tickets</a>
+            <a href={show.ticketUrl} target="_blank" rel="noopener noreferrer" className={`btn max-sm:grow ${main ? "btn-sign" : ""}`}>Get tickets</a>
           )}
         </div>
       </div>

@@ -69,6 +69,15 @@ describe("buildInstantEmail", () => {
     expect(html).toMatch(/20[:.]00/);
   });
 
+  it("says when a show is postponed instead of giving the old date as if it stands", () => {
+    const postponed = { ...concert, status: "POSTPONED" as const };
+    for (const e of [buildInstantEmail(USER, postponed), buildDigestEmail(USER, [postponed])]) {
+      expect(e.html).toContain("Postponed. The date was Monday, 15 June 2026");
+      expect(e.text).toContain("Postponed. The date was Monday, 15 June 2026");
+    }
+    expect(buildInstantEmail(USER, concert).text).not.toContain("Postponed");
+  });
+
   it("plain-text fallback exists and mirrors the URL", () => {
     const e = buildInstantEmail(USER, concert);
     expect(e.text).toBeTypeOf("string");

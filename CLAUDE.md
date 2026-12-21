@@ -9,8 +9,7 @@ A Spotify-connected concert discovery app that alerts users when artists they lo
 - **Spec (canonical):** [`nimkimi/project-ideas/projects/concert-radar.md`](https://github.com/nimkimi/project-ideas/blob/main/projects/concert-radar.md) including the 2026-05-15 Addendum.
 - **Spec (mirror):** [`SPEC.md`](./SPEC.md) in this repo.
 - **Plan:** [`PLAN.md`](./PLAN.md) — 15 PR-sized vertical-slice tasks (1, 2, 3, 4, 4.5, 5–14). Each task maps to one GitHub issue.
-- **Visual design (current — v2):** `nimkimi/project-ideas/projects/concert-radar-redesign/` — the `design-brief.md` is the brief, `v2/*.html` are the desktop mockups, `v2-mobile/*.html` are the mobile mockups. This supersedes the original `design/` folder, which contained the festival-poster v1 direction (rejected after MVP).
-- **Visual design (v1, historical):** [`design/`](./design/) — kept for archeology only. Do not port from these mockups.
+- **Visual design:** [`DESIGN.md`](./DESIGN.md) describes the look as built, [`PRODUCT.md`](./PRODUCT.md) who it is for. The `design/` folder and the `concert-radar-redesign/` mockups are earlier looks that were replaced; do not port from them.
 
 If `SPEC.md` and the project-ideas copy ever diverge, project-ideas wins.
 
@@ -20,7 +19,7 @@ This project was bootstrapped using `nimkimi/project-ideas/BUILD_PROCESS.md` and
 
 **TDD policy:** required for pure logic, crypto, and API response parsing. Optional for scaffolding and UI when Claude is ≥95% confident — announce `Skipping TDD for #N because <reason>` before proceeding.
 
-**UI policy:** for UI-flavored issues, invoke `frontend-design` and faithfully port the corresponding mockup from `concert-radar-redesign/v2/` (desktop) or `concert-radar-redesign/v2-mobile/` (mobile) into Next.js components. The canonical design system is now encoded directly in `src/app/globals.css` (`@theme` block + `[data-theme="dark"]` overrides) — read the tokens from there. The legacy `design/design-tokens.md` is preserved as v1 history only.
+**UI policy:** follow `DESIGN.md`. The tokens and component classes live in `src/app/globals.css`.
 
 **Verification before merge:** run the verification commands (tests, build, lint) and read their output before claiming success or merging.
 
@@ -28,17 +27,13 @@ This project was bootstrapped using `nimkimi/project-ideas/BUILD_PROCESS.md` and
 
 This repo is **public**. Keep commit and PR text neutral, and never commit secrets or personal data.
 
-## Current state — v2 redesign + mobile shipped (2026-05-19)
+## Current state
 
-**MVP** complete 2026-05-16 (all 15 plan tasks merged). 29 of 30 DoD checkboxes ticked in [SPEC.md](./SPEC.md); the one open item ([#44](https://github.com/nimkimi/concert-radar/issues/44)) is cosmetic dashboard polish.
+The MVP is complete ([SPEC.md](./SPEC.md)). The whole interface was then redesigned as the sign outside a venue; see `DESIGN.md`.
 
-**Phase B — v2 design rebuild** shipped 2026-05-18 ([#52](https://github.com/nimkimi/concert-radar/pull/52)). Replaced the festival-poster v1 look with the quieter v2 system — light + dark mode (persisted toggle, system-pref fallback), Geist Sans, Spotify green as a sparing accent only. Every surface rebuilt: landing (full marketing page with hero video + previews), dashboard (hero next-concert + time-horizon groups), artists, concert detail, settings, and both email templates.
+There is no `loading.tsx` on purpose: `src/components/LinkLoading.tsx` says why.
 
-**Mobile port** shipped 2026-05-19 ([#55](https://github.com/nimkimi/concert-radar/pull/55)). Bottom tab bar nav below `md` (768px), top nav hidden, stacked layouts, full-width touch targets, always-visible exclude buttons. Pure Tailwind responsive utilities + one new `<MobileTabBar>` client component — no JS breakpoint detection, no SSR concerns. Dashboard layout in `src/app/dashboard/layout.tsx` is the single insertion point.
-
-**Phase A** (issue [#51](https://github.com/nimkimi/concert-radar/issues/51) — location-not-set silent radius bypass) is still open. The dashboard currently shows cross-country events with no filter when a new user hasn't set their city. Small, isolated PR to follow.
-
-See [PLAN.md → Post-MVP follow-ups](./PLAN.md#post-mvp-follow-ups) for the open tech-debt issues. Phase C (artist source transparency — adds the `TrackedArtist.source` schema field for Top tier / Followed / Saved albums grouping on the Artists page) is the next planned vertical-slice piece of work.
+See [PLAN.md → Post-MVP follow-ups](./PLAN.md#post-mvp-follow-ups) for the open tech-debt issues.
 
 **Tests:** `npm test` needs no setup: it builds a throwaway database from the migrations. CI runs the tests and the build on every pull request.
 
@@ -50,8 +45,8 @@ See [PLAN.md → Post-MVP follow-ups](./PLAN.md#post-mvp-follow-ups) for the ope
 ## Tech stack
 
 - Next.js 16 (App Router) · TypeScript strict
-- Tailwind CSS v4 · Geist Sans · light + dark mode (toggle persisted to localStorage, `prefers-color-scheme` fallback)
-- Responsive: single `md` breakpoint (768px) splits desktop nav vs bottom tab bar. See `src/components/MobileTabBar.tsx`.
+- Tailwind CSS v4 · Archivo (variable width) · light + dark mode (toggle persisted to localStorage, `prefers-color-scheme` fallback)
+- Responsive: `md` (768px) moves the menu from a bar at the bottom to the top (`src/components/AppNav.tsx`). Boards use container queries at 44rem.
 - Prisma 6 + SQLite locally / **Turso (libsql)** in prod via the `@prisma/adapter-libsql` driver adapter — same schema dialect, runtime swap in `src/lib/db.ts`
 - NextAuth v5 with Spotify OAuth + custom AES-GCM encrypted-token adapter
 - Vitest: `tests/unit` with recorded fixtures, `tests/integration` against a real SQLite database

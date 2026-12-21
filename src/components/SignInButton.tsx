@@ -3,12 +3,12 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 
-export function SignInButton({ className = "" }: { className?: string }) {
+export function SignInButton({ className = "", white = false }: { className?: string; white?: boolean }) {
   const [leaving, setLeaving] = useState(false);
   return (
     <button
       type="button"
-      className={`btn btn-sign btn-big ${className}`}
+      className={`btn btn-big ${white ? "btn-white" : "btn-sign"} ${className}`}
       disabled={leaving}
       onClick={() => {
         setLeaving(true);

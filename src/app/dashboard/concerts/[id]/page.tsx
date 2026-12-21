@@ -8,7 +8,7 @@ import { haversineKm } from "@/lib/geo";
 import { normalizeArtistName } from "@/lib/normalize";
 import { SOURCE_LABEL } from "@/lib/sources/labels";
 import { pickPrioritySource } from "@/lib/sources/priority";
-import { formatCountdown, formatDistanceKm, formatEventTime, formatLongEventDate } from "@/lib/format";
+import { formatDistanceKm, formatEventTime, formatLongEventDate, formatSign } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +66,6 @@ export default async function ConcertDetailPage({
       ? formatDistanceKm(haversineKm({ lat: user.latitude, lon: user.longitude }, { lat: latitude, lon: longitude }))
       : null;
   const longDate = formatLongEventDate(eventDate, tz);
-  const sign = { UPCOMING: formatCountdown(eventDate, tz), POSTPONED: "Postponed", CANCELLED: "Cancelled" }[status];
 
   return (
     <>
@@ -83,7 +82,7 @@ export default async function ConcertDetailPage({
             <Letters text={artistName} rail={[4.6, 7.65]} />
           </h1>
           <p className="rail px-[clamp(0.75rem,2.5cqw,1.75rem)] pt-[0.35em] text-red-letter">
-            <Letters text={sign} rail={[4.6, 7.65]} />
+            <Letters text={formatSign(representative)} rail={[4.6, 7.65]} />
           </p>
         </div>
 

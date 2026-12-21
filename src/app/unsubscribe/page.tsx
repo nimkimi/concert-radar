@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Masthead } from "@/components/Masthead";
 import { Notice } from "@/components/Notice";
 import { readUnsubscribeToken } from "@/lib/unsubscribe";
 
@@ -11,7 +12,12 @@ export default async function UnsubscribePage({
   searchParams: Promise<{ token?: string; done?: string }>;
 }) {
   const { token, done } = await searchParams;
-  return <main className="frame py-8">{done ? <Done /> : token && readUnsubscribeToken(token) ? <Ask token={token} /> : <BadLink />}</main>;
+  return (
+    <>
+      <Masthead />
+      <main className="frame py-8">{done ? <Done /> : token && readUnsubscribeToken(token) ? <Ask token={token} /> : <BadLink />}</main>
+    </>
+  );
 }
 
 function Done() {
