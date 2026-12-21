@@ -103,7 +103,7 @@ export default async function ConcertDetailPage({
   const longDate = formatLongEventDate(representative.eventDate, tz);
   const time = formatEventTime(representative.eventDate, tz);
   const distLabel = formatDistanceKm(distanceKm);
-  const dUntil = daysUntil(representative.eventDate);
+  const dUntil = daysUntil(representative.eventDate, tz);
   const status = representative.status;
 
   const inDays =

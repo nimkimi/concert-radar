@@ -102,7 +102,7 @@ export default async function DashboardPage() {
                 time={formatEventTime(hero.representative.eventDate, hero.representative.venueTimezone)}
                 timezone={hero.representative.venueTimezone}
                 distanceLabel={formatDistanceKm(hero.distanceKm)}
-                daysUntil={daysUntil(hero.representative.eventDate)}
+                daysUntil={daysUntil(hero.representative.eventDate, hero.representative.venueTimezone)}
                 sources={hero.sources}
                 ticketUrl={hero.representative.ticketUrl}
               />
