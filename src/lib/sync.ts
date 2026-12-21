@@ -161,10 +161,7 @@ export async function getDedupedConcertsForUser(
   const trackedNames = new Set(artists.map((a) => normalizeArtistName(a.name)));
 
   const concerts = await prisma.concert.findMany({
-    where: {
-      eventDate: { gt: now },
-      status: { not: "CANCELLED" },
-    },
+    where: { eventDate: { gt: now } },
   });
 
   const tracked = concerts.filter((c) =>
@@ -172,7 +169,11 @@ export async function getDedupedConcertsForUser(
   );
 
   const inRange = filterByRadius(tracked, user);
-  const grouped = groupForDashboard(inRange);
+  // Cancelled rows are dropped after grouping: a show the leading source calls
+  // cancelled must not live on through another source that has not caught up.
+  const grouped = groupForDashboard(inRange).filter(
+    (g) => g.representative.status !== "CANCELLED",
+  );
 
   return grouped.map((g) => ({
     ...g,

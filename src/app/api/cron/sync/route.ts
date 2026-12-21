@@ -53,8 +53,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
       // hasn't been notified about yet. Using the dedup query keeps us aligned
       // with what the dashboard shows.
       const groups = await getDedupedConcertsForUser(prisma, user.id);
-      const candidates = groups.map((g) => g.representative);
-      const unsent = await filterUnsent(prisma, user.id, candidates);
+      const unsent = await filterUnsent(prisma, user.id, groups);
 
       if (unsent.length === 0) continue;
 

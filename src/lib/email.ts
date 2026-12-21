@@ -1,5 +1,6 @@
 import type { Concert, PrismaClient, User } from "@prisma/client";
 import { Resend } from "resend";
+import type { DashboardConcert } from "./dedup";
 import { formatEventTime, formatLongEventDate } from "./format";
 
 export type ComposedEmail = {
@@ -239,6 +240,9 @@ export function buildDigestEmail(user: User, concerts: Concert[]): ComposedEmail
 // Send, then record in NotificationLog
 // ============================================================
 
+/** One show, possibly listed by several sources as separate Concert rows. */
+type Show = Pick<DashboardConcert, "representative" | "concertIds">;
+
 // Resend allows two requests per second on the default plan.
 const INSTANT_SEND_GAP_MS = 600;
 
@@ -255,14 +259,14 @@ function required(name: "RESEND_API_KEY" | "RESEND_FROM"): string {
 }
 
 /**
- * Sends one email and logs its concerts as notified. The log is written only
+ * Sends one email and logs its shows as notified. The log is written only
  * after Resend accepts the email, so a failed send is retried on the next run.
  * Returns false when the user has no address to send to.
  */
 async function sendAndLog(
   prisma: PrismaClient,
   user: User,
-  concerts: Concert[],
+  shows: Show[],
   composed: ComposedEmail,
   opts: SendOptions,
 ): Promise<boolean> {
@@ -279,48 +283,49 @@ async function sendAndLog(
   if (error) throw new Error(`Resend ${error.name}: ${error.message}`);
 
   await prisma.notificationLog.createMany({
-    data: concerts.map((c) => ({ userId: user.id, concertId: c.id })),
+    data: shows.flatMap((s) => s.concertIds.map((concertId) => ({ userId: user.id, concertId }))),
   });
   return true;
 }
 
-export async function filterUnsent(
+/** Drops shows the user already knows about, whichever source they heard it from. */
+export async function filterUnsent<T extends Show>(
   prisma: PrismaClient,
   userId: string,
-  concerts: Concert[],
-): Promise<Concert[]> {
-  if (concerts.length === 0) return [];
-  const ids = concerts.map((c) => c.id);
-  const already = await prisma.notificationLog.findMany({
-    where: { userId, concertId: { in: ids } },
+  shows: T[],
+): Promise<T[]> {
+  const logged = await prisma.notificationLog.findMany({
+    where: { userId, concertId: { in: shows.flatMap((s) => s.concertIds) } },
     select: { concertId: true },
   });
-  const sent = new Set(already.map((n) => n.concertId));
-  return concerts.filter((c) => !sent.has(c.id));
+  const known = new Set(logged.map((n) => n.concertId));
+  return shows.filter((s) => !s.concertIds.some((id) => known.has(id)));
 }
 
-/** Pass concerts through filterUnsent first; both senders email all they get. */
+/** Pass shows through filterUnsent first; both senders email all they get. */
 export async function sendDigest(
   prisma: PrismaClient,
   user: User,
-  concerts: Concert[],
+  shows: Show[],
   opts: SendOptions = {},
 ): Promise<boolean> {
-  return sendAndLog(prisma, user, concerts, buildDigestEmail(user, concerts), opts);
+  const email = buildDigestEmail(user, shows.map((s) => s.representative));
+  return sendAndLog(prisma, user, shows, email, opts);
 }
 
 /** Returns how many emails went out. */
 export async function sendInstantAlerts(
   prisma: PrismaClient,
   user: User,
-  concerts: Concert[],
+  shows: Show[],
   opts: SendOptions = {},
 ): Promise<number> {
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   let sent = 0;
-  for (const [i, concert] of concerts.entries()) {
+  for (const [i, show] of shows.entries()) {
     if (i > 0) await sleep(INSTANT_SEND_GAP_MS);
-    if (await sendAndLog(prisma, user, [concert], buildInstantEmail(user, concert), opts)) sent += 1;
+    const email = buildInstantEmail(user, show.representative);
+    if (await sendAndLog(prisma, user, [show], email, opts)) sent += 1;
   }
   return sent;
 }
