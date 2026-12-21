@@ -40,7 +40,7 @@ export function SyncNowButton() {
       type="button"
       onClick={sync}
       disabled={pending || status.kind === "rate"}
-      className="text-(--color-text) hover:text-(--color-green) text-[13px] font-medium pl-2.5 ml-1 border-l border-(--color-border) disabled:opacity-60 transition-colors"
+      className="text-(--color-text) hover:text-(--color-green) text-[13px] font-medium disabled:opacity-60 transition-colors"
     >
       {label}
     </button>

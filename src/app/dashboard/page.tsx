@@ -81,8 +81,6 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-(--color-bg-subtle) border border-(--color-border) text-sm text-(--color-text-dim)">
-            <span className="cr-pulse" />
-            Live
             <SyncNowButton />
           </div>
         </div>
@@ -112,7 +110,7 @@ export default async function DashboardPage() {
               <div className="rounded-xl border border-dashed border-(--color-border-strong) bg-(--color-bg-subtle) p-12 text-center">
                 <h3 className="text-base font-semibold mb-1.5">That&apos;s your only show on the radar right now.</h3>
                 <p className="text-sm text-(--color-text-dim) max-w-md mx-auto">
-                  Tours get announced 3–6 months ahead. We&apos;ll email you the moment anything else lands.
+                  Tours get announced 3–6 months ahead. We check every day and email you when something new turns up.
                 </p>
               </div>
             )}

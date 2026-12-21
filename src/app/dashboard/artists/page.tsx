@@ -109,7 +109,7 @@ export default async function ArtistsPage() {
                 Top tier
               </h4>
               <p className="text-[13px] text-(--color-text-soft) leading-[1.55]">
-                Your top 20 most-played artists from Spotify over the last 6 months.
+                Up to 50 of your most-played artists from Spotify over the last 6 months.
               </p>
             </div>
             <div>
@@ -127,7 +127,7 @@ export default async function ArtistsPage() {
                 Saved albums
               </h4>
               <p className="text-[13px] text-(--color-text-soft) leading-[1.55]">
-                Artists derived from albums you&apos;ve saved to your library.
+                Artists from albums you&apos;ve saved. Used only when the other two give fewer than five.
               </p>
             </div>
           </div>

@@ -132,9 +132,6 @@ export default async function LandingPage() {
               View on GitHub
             </a>
           </div>
-          <div className="mt-9 inline-flex gap-4 items-center text-[13px] text-white/55">
-            Trusted by Spotify users across Norway, Sweden and Denmark.
-          </div>
         </div>
 
       </section>
@@ -165,7 +162,7 @@ export default async function LandingPage() {
             <Step
               num="02"
               title="Set your city"
-              desc="Bergen, Oslo, Copenhagen, Stockholm — pick a city and a radius (10–500 km, or country-wide). We respect the boundary."
+              desc="Bergen, Oslo, Copenhagen, Stockholm — pick a city and a radius (25, 50 or 100 km, or all three countries). We respect the boundary."
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -176,7 +173,7 @@ export default async function LandingPage() {
             <Step
               num="03"
               title="Get the email"
-              desc="Daily digest by default, or instant alerts if you can't wait. Each email is a curated short list — never a feed."
+              desc="We check once a day. New shows arrive together in one email, or as one email per show if you prefer."
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
@@ -203,8 +200,8 @@ export default async function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-14">
             <Feature
               wide
-              title="Three sources, one list, no duplicates"
-              desc="We pull from Ticketmaster, Bandsintown, and (soon) Songkick. The same show isn't going to show up twice — we match by artist, date, and venue, and merge."
+              title="Two sources, one list"
+              desc="We check Ticketmaster and Bandsintown. When both list the same show, we match it by artist, city and date and show it once."
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
@@ -223,7 +220,7 @@ export default async function LandingPage() {
             />
             <Feature
               title="Your data, encrypted at rest"
-              desc="Spotify tokens are encrypted in the database with AES-GCM. We never see them in the clear, and we never sell anything."
+              desc="Spotify tokens are encrypted in the database with AES-GCM. We only use them to read your artists, and we never sell anything."
               icon={
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -348,11 +345,10 @@ export default async function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-[1fr_380px] gap-12 items-start mt-16">
             <div>
               <p className="text-[15px] leading-[1.6] text-(--color-text-soft) mb-5">
-                Most users open Concert Radar via the email, not the app. So the email has to carry its weight.
+                You should not have to open the app to know what is on. The email carries the show, the place and the ticket link.
               </p>
               <ul className="list-none">
                 {[
-                  "Renders identically in Gmail, Apple Mail, Outlook, Proton.",
                   "Dark mode aware — no white-text-on-white nightmares.",
                   "Table-based for client compatibility, but doesn't look like it.",
                   "One link per concert, no tracking pixels, no dark patterns.",
@@ -428,10 +424,10 @@ export default async function LandingPage() {
           <div className="max-w-[720px]">
             <Faq q="Is it free?" a="Yes. Concert Radar is a portfolio project. The Spotify connection is read-only and we run on free tiers — there are no plans to charge or sell data." defaultOpen />
             <Faq q="Which countries does it cover?" a="Norway, Sweden and Denmark out of the box. Concerts from Ticketmaster and Bandsintown are pulled daily. More countries are easy to enable — we just haven't yet." />
-            <Faq q="How often will I get emailed?" a="By default: a daily digest only if there's something new. If nothing's been announced, no email. You can switch to instant alerts in settings." />
-            <Faq q="Can I exclude specific artists?" a="Yes — go to the Artists page, hover any artist, and hit hide. We'll respect that until you unhide them." />
+            <Faq q="How often will I get emailed?" a="By default: a daily digest only if there's something new. If nothing's been announced, no email. You can switch to one email per show in settings." />
+            <Faq q="Can I exclude specific artists?" a="Yes — go to the Artists page and hit hide on any artist. We'll respect that until you unhide them." />
             <Faq q="What does Concert Radar know about me?" a="Your Spotify ID, email, city, and a list of artists you listen to. That's it. Tokens are encrypted at rest. We don't track clicks in emails and we don't share data with anyone." />
-            <Faq q="Why does it have to be Spotify?" a="Spotify gives us your real listening data — that's what makes the recommendations precise. Apple Music + Last.fm support is on the roadmap but not built yet." />
+            <Faq q="Why does it have to be Spotify?" a="Spotify gives us your real listening data — that's how we know which artists to look for. No other music service is supported." />
           </div>
         </div>
       </section>
@@ -458,7 +454,6 @@ export default async function LandingPage() {
           <div>
             <div className="cr-section-label mb-4">About</div>
             <FootLink href="https://github.com/nimkimi/concert-radar">GitHub</FootLink>
-            <FootLink href="/privacy">Privacy</FootLink>
             <FootLink href="mailto:hi@concert-radar.app">Contact</FootLink>
           </div>
           <div className="md:col-span-3 pt-8 mt-2 border-t border-(--color-border) flex justify-between text-xs text-(--color-text-dim)">

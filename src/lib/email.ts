@@ -164,7 +164,7 @@ export function buildInstantEmail(user: User, concert: Concert): ComposedEmail {
   <tr><td class="cr-foot cr-divider" style="padding:20px 28px 24px 28px;background:#f2f0eb;border-top:1px solid #e8e5dd;">
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
       <td class="cr-text-dim" style="font-size:11px;line-height:1.6;color:#8a8a8a;">
-        Hi ${greeting(user)} — you picked instant alerts. Switch to a daily digest if these get too noisy.<br>
+        Hi ${greeting(user)} — you picked one email per show. Switch to a daily digest if these get too many.<br>
         <a href="${siteUrl()}/dashboard/settings" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Manage preferences</a>
         &nbsp;·&nbsp;
         <a href="${unsubscribePageUrl(user.id)}" class="cr-text-soft" style="color:#4a4a4a;text-decoration:underline;">Unsubscribe</a>
